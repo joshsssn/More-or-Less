@@ -1,0 +1,17 @@
+# Pipeline Python
+pipeline/.venv/
+pipeline/cache/
+__pycache__/
+*.pyc
+
+# Moteur Rust
+engine-wasm/target/
+
+# Web
+web/node_modules/
+web/dist/
+# bindings générés par wasm-pack (reconstruits par `npm run wasm`)
+web/src/wasm/
+
+.DS_Store
+Thumbs.db
