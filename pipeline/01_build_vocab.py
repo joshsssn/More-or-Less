@@ -55,16 +55,12 @@ JUNK_TITLE = re.compile(
     r"cookie|index|search|recherche|undefined|null|404|http|www)\b|\.(com|org|net|fr|php|html)$|^\W|^\d",
     re.I,
 )
-STOP_EN = set("""the of and to in is it you that he was for on are with as his they be at one have this from or
-had by not but what some we can out other were all there when up use your how said an each she which do their
-time if will way about many then them would like so these her long make thing see him two has look more day
-could go come did my no most who over know than call first people may down side been now find any new part
-take get place made where after back little only round man year came show every good me give our under name
-very through just form much great think say help low line before turn cause same mean differ move right too
-does tell set three want well also small end put read hand large add even here must big high such follow act
-why ask went men need different us try kind again off away still should between never last let thought while
-might next something both few those always often until together got being upon without within among whose
-whom yet ever yes else rather quite per via etc""".split())
+STOP_EN = set("""the of and to in is it you that he was for on are with as his they be at have this from or
+had by not but what some we can out other were all there when up your how said an each she which do their if will
+about many then them would so these her him has more could did my no most who over than may been now any where
+after only me our under very through just much before too does also such why went us again off away still should
+between never while might both few those always often until got being upon without within among whose whom yet
+ever yes else rather quite per via etc its into because here there's don't isn't""".split())
 
 
 def fold(s: str) -> str:
@@ -135,8 +131,10 @@ def lexical_en(n: int):
     def inflected(w):
         """True for plurals, conjugated verbs and comparatives whose base form is at least as common."""
         for p in ("n", "v", "a", "r"):
-            base = wn.morphy(w, p)
-            if base and base != w and zipf_frequency(base, "en") >= zipf_frequency(w, "en") - 0.7:
+            # _morphy lists every base form, even when the inflected form is itself a WordNet entry
+            bases = [b for b in wn._morphy(w, p) if b != w]
+            base = max(bases, key=lambda b: zipf_frequency(b, "en"), default=None)
+            if base and zipf_frequency(base, "en") >= zipf_frequency(w, "en") - 0.7:
                 # « building », « painting », « teacher » : dérivés devenus des noms à part entière
                 if p == "v" and w.endswith("ing") and any(s.name().startswith(w + ".n.") for s in wn.synsets(w, "n")):
                     continue
