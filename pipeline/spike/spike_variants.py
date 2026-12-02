@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from common import fold as cfold, morph_related  # noqa: E402
 
 FAMILY = False
+POOL = "last"
 
 PLAN = ("Instruct: Represent the core semantic meaning, properties, and cultural "
         "attributes of this concept or entity.\nQuery: {}")
@@ -28,6 +29,7 @@ VARIANTS = {
     "plan": [PLAN],
     # aucun prompt
     "bare": ["{}"],
+    "e5": ["query: {}"],
     # consigne explicite : sens, pas orthographe
     "sense": ["Instruct: Given a French word or named entity, represent what it means and what it "
               "is associated with. Ignore its spelling and pronunciation.\nQuery: {}"],
@@ -91,7 +93,12 @@ def embed(model, tok, texts, templates, batch, tag):
         for i in range(0, len(texts), batch):
             b = tok([tpl.format(t) for t in texts[i:i + batch]], padding=True, truncation=True,
                     max_length=128, return_tensors="pt").to("cuda")
-            h = model(**b).last_hidden_state[:, -1].float()
+            hs = model(**b).last_hidden_state.float()
+            if POOL == "mean":
+                m = b["attention_mask"].unsqueeze(-1).float()
+                h = (hs * m).sum(1) / m.sum(1)
+            else:
+                h = hs[:, -1]
             out.append(torch.nn.functional.normalize(h, dim=-1).cpu())
             done = min(i + batch, len(texts))
             if (i // batch) % 10 == 0 or done == len(texts):
@@ -159,9 +166,11 @@ if __name__ == "__main__":
     ap.add_argument("--dims", default="256")
     ap.add_argument("--drops", default="0,2,8")
     ap.add_argument("--four-bit", action="store_true")
+    ap.add_argument("--pool", default="last", choices=["last", "mean"])
     ap.add_argument("--detail", default="")
     a = ap.parse_args()
 
+    globals()["POOL"] = a.pool
     words = build_vocab(a.n)
     names = [w["w"] for w in words]
     for _, _, ans in BENCH:  # s'assurer que les réponses attendues existent

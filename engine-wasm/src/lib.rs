@@ -33,7 +33,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { ban_k: 40, ban_tau: 0.75, win_rank: 5, min_terms: 2, max_terms: 6 }
+        Config { ban_k: 5, ban_tau: 1.0, win_rank: 10, min_terms: 2, max_terms: 6 }
     }
 }
 
@@ -280,27 +280,32 @@ impl Engine {
         let tv = self.unit(t);
         let sims = self.sims_to(&tv);
 
-        let mut zone_sim = self.cfg.ban_tau;
-        if self.cfg.ban_k > 0 && self.n > self.cfg.ban_k + 1 {
-            let mut others: Vec<f32> = sims.iter().enumerate().filter(|&(j, _)| j != t).map(|(_, &s)| s).collect();
-            let k = self.cfg.ban_k - 1;
-            others.select_nth_unstable_by(k, |a, b| b.total_cmp(a));
-            zone_sim = zone_sim.min(others[k]);
-        }
+        // Famille de mots d'abord (toujours interdite), puis les `ban_k` plus proches voisins
+        // parmi les mots restants : ce sont les « mots tabous » affichés au joueur.
         let tf = &self.folded[t];
-        let ban = (0..self.n)
+        let mut ban: Vec<Ban> = (0..self.n)
             .map(|j| {
                 if j == t {
                     Ban::Target
                 } else if morph_related(&self.folded[j], tf) {
                     Ban::Morph
-                } else if sims[j] >= zone_sim {
-                    Ban::Semantic
                 } else {
                     Ban::Free
                 }
             })
             .collect();
+        let mut zone_sim = self.cfg.ban_tau;
+        let mut free: Vec<f32> = (0..self.n).filter(|&j| ban[j] == Ban::Free).map(|j| sims[j]).collect();
+        if self.cfg.ban_k > 0 && free.len() > self.cfg.ban_k {
+            let k = self.cfg.ban_k - 1;
+            free.select_nth_unstable_by(k, |a, b| b.total_cmp(a));
+            zone_sim = zone_sim.min(free[k]);
+        }
+        for j in 0..self.n {
+            if ban[j] == Ban::Free && sims[j] >= zone_sim {
+                ban[j] = Ban::Semantic;
+            }
+        }
 
         // Repère : les deux premiers axes du pack (les plus informatifs après PCA), rendus
         // orthogonaux à la cible puis entre eux (Gram-Schmidt).
@@ -483,6 +488,19 @@ impl Engine {
             .collect()
     }
 
+    /// Les mots tabous de la cible active (interdits par le sens), du plus proche au moins proche.
+    pub fn taboo(&self) -> Vec<Hit> {
+        let Some(st) = &self.state else { return Vec::new() };
+        let mut ids: Vec<usize> = (0..self.n).filter(|&j| st.ban[j] == Ban::Semantic).collect();
+        ids.sort_by(|&a, &b| st.sims[b].total_cmp(&st.sims[a]));
+        ids.into_iter()
+            .map(|j| {
+                let (x, y) = self.project_word(st, j);
+                Hit { id: j as u32, word: self.words[j].clone(), sim: st.sims[j], zone: true, x, y }
+            })
+            .collect()
+    }
+
     /// Cible du jour : chaque « tour » de la liste est une permutation différente, donc
     /// aucune cible ne revient avant que toutes soient passées.
     pub fn daily(&self, day: u32) -> Option<u32> {
@@ -593,6 +611,11 @@ impl Engine {
         json(&self.eval(ids, signs))
     }
 
+    #[wasm_bindgen(js_name = tabooWords)]
+    pub fn taboo_words(&self) -> String {
+        json(&self.taboo())
+    }
+
     #[wasm_bindgen(js_name = targetNeighbors)]
     pub fn target_neighbors(&self, k: usize) -> String {
         json(&self.neighbors(k))
@@ -694,6 +717,8 @@ mod tests {
         assert_eq!(e.ban_of(id(&e, "homme")), Ban::Free);
         assert_eq!(e.ban_of(id(&e, "vieux")), Ban::Free);
         assert_eq!(info.banned, 2);
+        let taboo: Vec<String> = e.taboo().into_iter().map(|h| h.word).collect();
+        assert_eq!(taboo, ["magie"]);
         let r = e.eval(&[id(&e, "magie"), id(&e, "homme")], &[1, 1]);
         assert_eq!(r.error, Some("banned"));
     }

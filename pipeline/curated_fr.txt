@@ -1,0 +1,631 @@
+# Icônes ajoutées à la main au dictionnaire français (une par ligne).
+# Toutes sont proposées comme cibles possibles ; l'étape 3 ne garde que celles qui sont atteignables.
+
+# Personnages de fiction
+Dark Vador
+Luke Skywalker
+Yoda
+Chewbacca
+Harry Potter
+Hermione Granger
+Voldemort
+Dumbledore
+Gandalf
+Frodon
+Gollum
+Sherlock Holmes
+James Bond
+Indiana Jones
+Batman
+Superman
+Spider-Man
+Wonder Woman
+Iron Man
+Hulk
+Captain America
+Joker
+Catwoman
+Wolverine
+Deadpool
+Thor
+Dracula
+Frankenstein
+King Kong
+Godzilla
+Zorro
+Tarzan
+Robin des Bois
+Peter Pan
+Pinocchio
+Cendrillon
+Blanche-Neige
+La Belle au bois dormant
+Le Petit Chaperon rouge
+Aladdin
+Mowgli
+Bambi
+Dumbo
+Simba
+Mickey Mouse
+Donald Duck
+Dingo
+Winnie l'ourson
+Shrek
+Nemo
+Buzz l'Éclair
+Wall-E
+Totoro
+Pikachu
+Mario
+Luigi
+Sonic
+Zelda
+Pac-Man
+Lara Croft
+Donkey Kong
+Astérix
+Obélix
+Tintin
+Capitaine Haddock
+Lucky Luke
+Les Schtroumpfs
+Gaston Lagaffe
+Spirou
+Titeuf
+Le Petit Prince
+Le Petit Nicolas
+Fantômas
+Arsène Lupin
+D'Artagnan
+Quasimodo
+Cyrano de Bergerac
+Jean Valjean
+Don Quichotte
+Roméo et Juliette
+Hamlet
+Ulysse
+Robinson Crusoé
+Capitaine Nemo
+Alice au pays des merveilles
+Le Chat botté
+Barbe bleue
+Père Noël
+Père Fouettard
+Petite souris
+Homer Simpson
+Bart Simpson
+Bob l'éponge
+Scooby-Doo
+Bugs Bunny
+Tom et Jerry
+Garfield
+Snoopy
+Goku
+Naruto
+Luffy
+Sailor Moon
+Albator
+Goldorak
+Terminator
+Rambo
+Rocky
+E.T.
+Alien
+Predator
+RoboCop
+Jack Sparrow
+Forrest Gump
+Hannibal Lecter
+Dark Maul
+Barbie
+Hello Kitty
+Monsieur Patate
+Casper
+Dobby
+Bilbo
+Sauron
+Merlin
+Roi Arthur
+Lancelot
+Excalibur
+Guillaume Tell
+Baron de Münchhausen
+Docteur Jekyll
+Homme invisible
+Loup-garou
+Yéti
+Monstre du Loch Ness
+Père Castor
+Babar
+Oui-Oui
+Petit Ours Brun
+Kirikou
+Marsupilami
+Corto Maltese
+Blake et Mortimer
+Iznogoud
+Achille Talon
+Boule et Bill
+
+# Œuvres : films, séries, livres, jeux
+Star Wars
+Le Seigneur des anneaux
+Le Hobbit
+Game of Thrones
+Titanic
+Matrix
+Jurassic Park
+Avatar
+Le Parrain
+Retour vers le futur
+Les Dents de la mer
+Le Roi lion
+La Reine des neiges
+Toy Story
+Les Simpson
+Friends
+Breaking Bad
+Stranger Things
+Squid Game
+Doctor Who
+Star Trek
+Les Visiteurs
+La Grande Vadrouille
+Le Dîner de cons
+Les Bronzés
+Astérix et Obélix
+Intouchables
+Amélie Poulain
+Taxi
+Kaamelott
+Fort Boyard
+Koh-Lanta
+Les Misérables
+Le Comte de Monte-Cristo
+Les Trois Mousquetaires
+Vingt mille lieues sous les mers
+Le Tour du monde en 80 jours
+Notre-Dame de Paris
+Germinal
+Madame Bovary
+L'Étranger
+Candide
+Les Fables de La Fontaine
+L'Odyssée
+L'Iliade
+La Bible
+Le Coran
+Les Mille et Une Nuits
+Minecraft
+Fortnite
+Pokémon
+Tetris
+Super Mario
+Call of Duty
+Grand Theft Auto
+Les Sims
+League of Legends
+World of Warcraft
+Monopoly
+Scrabble
+Cluedo
+Rubik's Cube
+Lego
+Playmobil
+Dragon Ball
+One Piece
+La Joconde
+Guernica
+La Nuit étoilée
+Le Penseur
+La Vénus de Milo
+Le Radeau de la Méduse
+La Marseillaise
+Boléro
+
+# Monuments et lieux
+Tour Eiffel
+Arc de Triomphe
+Notre-Dame de Paris
+Château de Versailles
+Musée du Louvre
+Sacré-Cœur
+Mont-Saint-Michel
+Pont du Gard
+Moulin Rouge
+Champs-Élysées
+Tour de Pise
+Colisée
+Chapelle Sixtine
+Vatican
+Big Ben
+Tower Bridge
+Stonehenge
+Statue de la Liberté
+Empire State Building
+Maison-Blanche
+Hollywood
+Las Vegas
+Golden Gate
+Mont Rushmore
+Grand Canyon
+Chutes du Niagara
+Pyramide de Khéops
+Sphinx
+Taj Mahal
+Grande Muraille de Chine
+Cité interdite
+Mont Fuji
+Machu Picchu
+Christ Rédempteur
+Opéra de Sydney
+Kremlin
+Place Rouge
+Acropole
+Parthénon
+Sagrada Família
+Alhambra
+Mur de Berlin
+Porte de Brandebourg
+Burj Khalifa
+Petra
+Angkor
+Île de Pâques
+Triangle des Bermudes
+Atlantide
+Pompéi
+Babylone
+Everest
+Mont Blanc
+Kilimandjaro
+Himalaya
+Alpes
+Pyrénées
+Sahara
+Amazonie
+Antarctique
+Sibérie
+Mer Morte
+Nil
+Amazone
+Seine
+Loire
+Côte d'Azur
+Corse
+Bretagne
+Normandie
+Provence
+Alsace
+Tahiti
+Hawaï
+Silicon Valley
+Wall Street
+Zone 51
+Chernobyl
+Tchernobyl
+Hiroshima
+Auschwitz
+Alcatraz
+Disneyland
+Parc Astérix
+Futuroscope
+Roland-Garros
+Stade de France
+
+# Histoire et personnages historiques
+Napoléon
+Jules César
+Cléopâtre
+Alexandre le Grand
+Charlemagne
+Louis XIV
+Louis XVI
+Marie-Antoinette
+Jeanne d'Arc
+Vercingétorix
+Clovis
+Henri IV
+Robespierre
+Charles de Gaulle
+Toutânkhamon
+Ramsès II
+Néron
+Attila
+Gengis Khan
+Christophe Colomb
+Marco Polo
+Magellan
+Léonard de Vinci
+Michel-Ange
+Galilée
+Isaac Newton
+Albert Einstein
+Charles Darwin
+Marie Curie
+Louis Pasteur
+Nikola Tesla
+Thomas Edison
+Sigmund Freud
+Stephen Hawking
+Neil Armstrong
+Gandhi
+Nelson Mandela
+Martin Luther King
+Abraham Lincoln
+George Washington
+Winston Churchill
+Che Guevara
+Mère Teresa
+Socrate
+Platon
+Aristote
+Confucius
+Bouddha
+Jésus
+Mahomet
+Moïse
+Nostradamus
+Raspoutine
+Al Capone
+Jack l'Éventreur
+Barbe Noire
+Révolution française
+Prise de la Bastille
+Première Guerre mondiale
+Seconde Guerre mondiale
+Guerre froide
+Guerre de Cent Ans
+Moyen Âge
+Renaissance
+Préhistoire
+Antiquité
+Empire romain
+Égypte antique
+Débarquement de Normandie
+Mai 68
+Chute du mur de Berlin
+Conquête spatiale
+Apollo 11
+Révolution industrielle
+Croisades
+Inquisition
+Ruée vers l'or
+Far West
+Guerre de Troie
+Cheval de Troie
+
+# Artistes, écrivains, musiciens
+Victor Hugo
+Molière
+Jean de La Fontaine
+Jules Verne
+Alexandre Dumas
+Émile Zola
+Voltaire
+Shakespeare
+Agatha Christie
+Mozart
+Beethoven
+Bach
+Chopin
+Picasso
+Van Gogh
+Claude Monet
+Salvador Dalí
+Andy Warhol
+Rodin
+Charlie Chaplin
+Walt Disney
+Alfred Hitchcock
+Marilyn Monroe
+Elvis Presley
+Michael Jackson
+Les Beatles
+Bob Marley
+Freddie Mercury
+Madonna
+Édith Piaf
+Johnny Hallyday
+Louis de Funès
+Coluche
+Jacques Brel
+Daft Punk
+Coco Chanel
+Bruce Lee
+Pelé
+Maradona
+Zinédine Zidane
+Usain Bolt
+Mohamed Ali
+Michael Jordan
+
+# Mythologie et religion
+Zeus
+Poséidon
+Hadès
+Athéna
+Apollon
+Aphrodite
+Hercule
+Achille
+Méduse
+Minotaure
+Cyclope
+Pégase
+Icare
+Prométhée
+Pandore
+Cupidon
+Odin
+Anubis
+Osiris
+Lucifer
+Adam et Ève
+Arche de Noé
+Tour de Babel
+Saint Graal
+Jardin d'Éden
+Apocalypse
+Fontaine de jouvence
+Pierre philosophale
+Boîte de Pandore
+
+# Marques et technologies
+Google
+Apple
+Microsoft
+Amazon
+Facebook
+Instagram
+TikTok
+YouTube
+Netflix
+Twitter
+Wikipédia
+ChatGPT
+iPhone
+PlayStation
+Nintendo
+Xbox
+Tesla
+Ferrari
+Coca-Cola
+McDonald's
+Nutella
+Ikea
+Nike
+Adidas
+Rolex
+Bic
+Michelin
+Carambar
+La Vache qui rit
+Orangina
+Intelligence artificielle
+Réalité virtuelle
+Bitcoin
+Internet
+Wi-Fi
+Bluetooth
+Code-barres
+
+# Science et nature
+Big Bang
+Trou noir
+Voie lactée
+Système solaire
+Étoile polaire
+Grande Ourse
+Aurore boréale
+Éclipse solaire
+Étoile filante
+Arc-en-ciel
+Effet de serre
+Réchauffement climatique
+Couche d'ozone
+Trou de ver
+Bombe atomique
+Énergie nucléaire
+Théorie de la relativité
+Tableau périodique
+Tyrannosaure
+Mammouth
+Homme de Néandertal
+Grand requin blanc
+Ours polaire
+Panda géant
+Baleine bleue
+Chauve-souris
+Barrière de corail
+Forêt tropicale
+Station spatiale internationale
+Fusée
+Soucoupe volante
+
+# Sport, fêtes, société
+Jeux olympiques
+Coupe du monde
+Tour de France
+Ligue des champions
+Formule 1
+Vingt-quatre Heures du Mans
+Super Bowl
+Roland Garros
+Paris-Dakar
+Ballon d'or
+Maillot jaune
+Noël
+Halloween
+Pâques
+Saint-Valentin
+Nouvel An
+Carnaval
+Poisson d'avril
+Fête nationale
+Fête de la musique
+Mardi gras
+Ramadan
+Prix Nobel
+Festival de Cannes
+Eurovision
+Légion d'honneur
+Tour de magie
+Chasse au trésor
+Science-fiction
+Bande dessinée
+Dessin animé
+Jeu vidéo
+Conte de fées
+Rock and roll
+Hip-hop
+Heavy metal
+Musique classique
+Tapis rouge
+Machine à remonter le temps
+Tapis volant
+Baguette magique
+Sabre laser
+Boule de cristal
+Lampe magique
+Bateau pirate
+Île déserte
+Château fort
+Chevalier
+Samouraï
+Ninja
+Viking
+Pharaon
+Gladiateur
+Mousquetaire
+Cow-boy
+Pirate
+Vampire
+Zombie
+Sorcier
+Fantôme
+Licorne
+Dragon
+Sirène
+Extraterrestre
+Super-héros
+Astronaute
+Robot
+Momie
+Dinosaure
+Croque-monsieur
+Tour de contrôle
+Pain au chocolat
+Baguette
+Croissant
+Camembert
+Raclette
+Fondue savoyarde
+Ratatouille
+Crème brûlée
+Tarte Tatin
+Champagne
+Pizza
+Sushi
+Hamburger
+Hot-dog
+Barbe à papa

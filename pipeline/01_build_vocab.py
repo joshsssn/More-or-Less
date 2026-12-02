@@ -34,7 +34,7 @@ NSFW = {
     "fr": """porn sexe sexu bite couill salop putain pute encul nique niquer baise baiser chatte bordel merd
              connard connasse conne pede tapette negre negro youpin bougnoul viol pedophil inceste nazi
              branl ejacul orgasm penis vagin clitoris anus anal fellation sodom prostitu bondage fetich
-             godemich masturb erotique erection testicule nichon cul chier pisse zob foutre gouine""".split(),
+             godemich masturb erotique erection testicule nichon cul chier pisse zob foutre gouine xxx onlyfans pornhub""".split(),
     "en": """porn sex fuck shit bitch cunt dick cock pussy asshole bastard slut whore nigger nigga faggot
              rape pedophil incest nazi wank ejaculat orgasm penis vagina clitoris anus anal fellatio sodom
              prostitut bondage fetish dildo masturbat erotic erection testicle boob tits cum piss xxx
@@ -132,8 +132,19 @@ def lexical_en(n: int):
     except LookupError:
         nltk.download("wordnet", quiet=True)
         from nltk.corpus import wordnet as wn
+    def inflected(w):
+        """True for plurals, conjugated verbs and comparatives whose base form is at least as common."""
+        for p in ("n", "v", "a", "r"):
+            base = wn.morphy(w, p)
+            if base and base != w and zipf_frequency(base, "en") >= zipf_frequency(w, "en") - 0.7:
+                # « building », « painting », « teacher » : dérivés devenus des noms à part entière
+                if p == "v" and w.endswith("ing") and any(s.name().startswith(w + ".n.") for s in wn.synsets(w, "n")):
+                    continue
+                return True
+        return False
+
     out = []
-    for w in top_n_list("en", 120000):
+    for w in top_n_list("en", 150000):
         if len(w) < 3 or not re.fullmatch(r"[a-z]+(-[a-z]+)*", w) or w in STOP_EN:
             continue
         pos = None
@@ -145,7 +156,7 @@ def lexical_en(n: int):
                     continue
                 pos = tag
                 break
-        if pos is None:
+        if pos is None or inflected(w):
             continue
         out.append({"w": w, "kind": "lex", "pos": pos})
         if len(out) >= n:
@@ -208,18 +219,22 @@ def entities(lang: str, n: int, min_months: int):
         f = fold(base)
         if not f or is_nsfw(f, lang):
             continue
-        if f not in merged or v > merged[f][1]:
-            merged[f] = (base, v + (merged[f][1] if f in merged else 0), seen_months[title])
-    ranked = sorted(merged.values(), key=lambda x: -x[1])[:n]
+        if f in merged:
+            keep = base if v > merged[f][1] else merged[f][0]
+            merged[f] = (keep, v + merged[f][1], max(seen_months[title], merged[f][2]))
+        else:
+            merged[f] = (base, v, seen_months[title])
+    # popularité durable d'abord : nombre de mois passés dans le top, puis total des vues
+    ranked = sorted(merged.values(), key=lambda x: (-min(x[2], 60), -x[1]))[:n]
     return [{"w": w, "kind": "ent", "pos": "ENT", "views": v, "months": mo} for w, v, mo in ranked]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", required=True, choices=["fr", "en"])
-    ap.add_argument("--lex", type=int, default=20000, help="nombre de lemmes courants")
-    ap.add_argument("--ents", type=int, default=14000, help="nombre d'entités")
-    ap.add_argument("--min-months", type=int, default=4,
+    ap.add_argument("--lex", type=int, default=16000, help="nombre de lemmes courants")
+    ap.add_argument("--ents", type=int, default=4000, help="nombre d'entités")
+    ap.add_argument("--min-months", type=int, default=24,
                     help="une entité doit figurer dans le top mensuel au moins ce nombre de fois")
     a = ap.parse_args()
     CACHE.mkdir(exist_ok=True)
@@ -231,6 +246,19 @@ def main():
     ents = entities(a.lang, a.ents, a.min_months)
     print(f"{len(ents)} entités ; exemples : {', '.join(w['w'] for w in ents[:15])}")
 
+    # Icônes choisies à la main (personnages, monuments, œuvres) : placées en tête des entités.
+    curated_path = ROOT / f"curated_{a.lang}.txt"
+    if curated_path.exists():
+        known = {fold(w["w"]) for w in ents}
+        curated = []
+        for line in curated_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and fold(line) not in {fold(c["w"]) for c in curated}:
+                curated.append({"w": line, "kind": "ent", "pos": "ENT", "curated": True})
+        cf = {fold(c["w"]) for c in curated}
+        ents = curated + [w for w in ents if fold(w["w"]) not in cf]
+        print(f"{len(curated)} icônes ajoutées à la main ({len(cf - known)} absentes des pages les plus consultées)")
+
     # Fusion : popularité = rang relatif dans sa propre liste. Un mot présent des deux côtés
     # (« Football » / « football ») est gardé une fois, sous sa forme lexicale.
     by_fold = {}
@@ -241,6 +269,7 @@ def main():
             if f in by_fold:
                 by_fold[f]["score"] = min(by_fold[f]["score"], w["score"])
                 by_fold[f]["also_ent"] = True
+                by_fold[f]["curated"] = by_fold[f].get("curated") or w.get("curated", False)
             else:
                 by_fold[f] = w
     vocab = sorted(by_fold.values(), key=lambda w: w["score"])
