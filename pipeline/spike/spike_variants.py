@@ -16,6 +16,10 @@ from sklearn.decomposition import PCA
 
 sys.path.insert(0, str(Path(__file__).parent))
 from spike_embed import OUT, build_vocab, fold  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from common import fold as cfold, morph_related  # noqa: E402
+
+FAMILY = False
 
 PLAN = ("Instruct: Represent the core semantic meaning, properties, and cultural "
         "attributes of this concept or entity.\nQuery: {}")
@@ -121,6 +125,10 @@ def evaluate(W, names, folded, idx, common):
         r = sum(W[idx[fold(w)]] for w in pos) - sum(W[idx[fold(w)]] for w in neg)
         s = torch.nn.functional.normalize(r, dim=0) @ W.T
         s[ids] = -9
+        if FAMILY:  # masque aussi les dérivés des opérandes (plombier → plomberie)
+            for j in s.topk(400).indices.tolist():
+                if j != t and any(morph_related(cfold(names[j]), cfold(names[i])) for i in ids):
+                    s[j] = -9
         rk.append((int((s > s[t]).sum()) + 1, " + ".join(pos) + "".join(f" - {n}" for n in neg), ans,
                    ", ".join(names[j] for j in s.topk(4).indices.tolist())))
     r = np.array([x[0] for x in rk])
@@ -190,6 +198,12 @@ if __name__ == "__main__":
             for drop in [int(d) for d in a.drops.split(",")]:
                 W = post(raw, dim, drop)
                 r, rk, leak, fam, miss = evaluate(W, names, folded, idx, common)
+                globals()["FAMILY"] = True
+                r2 = evaluate(W, names, folded, idx, common)[0]
+                globals()["FAMILY"] = False
+                print(f"  {mtag:10s} {v:7s} dim={dim} drop={drop:<2d} | dérivés des opérandes masqués → #1 : "
+                      f"{np.mean(r2 == 1) * 100:4.0f}% | top 5 : {np.mean(r2 <= 5) * 100:4.0f}% | top 20 : "
+                      f"{np.mean(r2 <= 20) * 100:4.0f}% | rang médian #{int(np.median(r2))}", flush=True)
                 results.append((v, dim, drop, r, leak, fam))
                 print(f"  {mtag:10s} {v:7s} dim={dim} drop={drop:<2d} | attendu en #1 : {np.mean(r == 1) * 100:4.0f}% "
                       f"| top 5 : {np.mean(r <= 5) * 100:4.0f}% | top 20 : {np.mean(r <= 20) * 100:4.0f}% "

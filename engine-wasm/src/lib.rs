@@ -13,7 +13,7 @@ pub mod text;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-use text::{fold, levenshtein_capped, morph_related, near_variant};
+use text::{fold, levenshtein_capped, morph_related};
 
 const TOP_K: usize = 10;
 
@@ -370,7 +370,7 @@ impl Engine {
         let target_sim = sims[t];
         let ops: Vec<&str> = ids.iter().map(|&id| self.folded[id as usize].as_str()).collect();
 
-        // Règle d'or word2vec : les opérandes (et leurs variantes quasi identiques) ne
+        // Règle d'or word2vec : les opérandes (et les mots de leur famille : pluriels, dérivés) ne
         // comptent ni dans le podium ni dans le rang de la cible.
         let mut top: Vec<(f32, usize)> = Vec::with_capacity(TOP_K + 1);
         let mut better = 0u32;
@@ -380,7 +380,7 @@ impl Engine {
             if !(beats_target || enters_top) {
                 continue;
             }
-            if j != t && ops.iter().any(|op| near_variant(op, &self.folded[j])) {
+            if j != t && ops.iter().any(|op| morph_related(&self.folded[j], op)) {
                 continue;
             }
             if beats_target {
