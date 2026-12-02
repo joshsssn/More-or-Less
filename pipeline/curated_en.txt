@@ -1,0 +1,669 @@
+# Hand-picked icons added to the English dictionary (one per line).
+# All of them are offered as possible targets; step 3 keeps only the reachable ones.
+
+# Fictional characters
+Darth Vader
+Luke Skywalker
+Yoda
+Chewbacca
+Harry Potter
+Hermione Granger
+Voldemort
+Dumbledore
+Gandalf
+Frodo
+Gollum
+Sherlock Holmes
+James Bond
+Indiana Jones
+Batman
+Superman
+Spider-Man
+Wonder Woman
+Iron Man
+Hulk
+Captain America
+Joker
+Catwoman
+Wolverine
+Deadpool
+Thor
+Dracula
+Frankenstein
+King Kong
+Godzilla
+Zorro
+Tarzan
+Robin Hood
+Peter Pan
+Pinocchio
+Cinderella
+Snow White
+Sleeping Beauty
+Little Red Riding Hood
+Aladdin
+Mowgli
+Bambi
+Dumbo
+Simba
+Mickey Mouse
+Donald Duck
+Goofy
+Winnie the Pooh
+Shrek
+Nemo
+Buzz Lightyear
+Wall-E
+Totoro
+Pikachu
+Mario
+Luigi
+Sonic
+Zelda
+Pac-Man
+Lara Croft
+Donkey Kong
+Asterix
+Tintin
+The Smurfs
+The Little Prince
+Don Quixote
+Romeo and Juliet
+Hamlet
+Macbeth
+Ulysses
+Robinson Crusoe
+Captain Nemo
+Alice in Wonderland
+Puss in Boots
+Santa Claus
+Tooth Fairy
+Easter Bunny
+Homer Simpson
+Bart Simpson
+SpongeBob
+Scooby-Doo
+Bugs Bunny
+Tom and Jerry
+Garfield
+Snoopy
+Charlie Brown
+Goku
+Naruto
+Sailor Moon
+Terminator
+Rambo
+Rocky
+E.T.
+Alien
+Predator
+RoboCop
+Jack Sparrow
+Forrest Gump
+Hannibal Lecter
+Darth Maul
+Barbie
+Hello Kitty
+Mr. Potato Head
+Casper
+Dobby
+Bilbo
+Sauron
+Merlin
+King Arthur
+Lancelot
+Excalibur
+William Tell
+Dr. Jekyll
+Invisible Man
+Werewolf
+Bigfoot
+Yeti
+Loch Ness Monster
+Paddington
+Mary Poppins
+Willy Wonka
+Huckleberry Finn
+Tom Sawyer
+Moby Dick
+Captain Hook
+Tinker Bell
+Mulan
+Pocahontas
+Elsa
+Optimus Prime
+Kermit
+Big Bird
+Popeye
+Betty Boop
+Pink Panther
+Mr. Bean
+Doctor Who
+Captain Kirk
+Spock
+Katniss Everdeen
+Walter White
+Tony Soprano
+Jon Snow
+Daenerys Targaryen
+Master Chief
+Kratos
+Geralt of Rivia
+Link
+Kirby
+Mega Man
+Crash Bandicoot
+Hercule Poirot
+Miss Marple
+Oliver Twist
+Ebenezer Scrooge
+Peter Rabbit
+The Grinch
+Cat in the Hat
+
+# Works: films, series, books, games
+Star Wars
+The Lord of the Rings
+The Hobbit
+Game of Thrones
+Titanic
+The Matrix
+Jurassic Park
+Avatar
+The Godfather
+Back to the Future
+Jaws
+The Lion King
+Frozen
+Toy Story
+The Simpsons
+Friends
+Breaking Bad
+Stranger Things
+Squid Game
+Star Trek
+The Wizard of Oz
+Gone with the Wind
+Casablanca
+Pulp Fiction
+Fight Club
+Inception
+Ghostbusters
+Top Gun
+Mission Impossible
+The Avengers
+Pirates of the Caribbean
+The Hunger Games
+Twilight
+Saturday Night Live
+The Office
+Sesame Street
+South Park
+Family Guy
+Les Misérables
+The Three Musketeers
+Around the World in 80 Days
+The Great Gatsby
+Pride and Prejudice
+War and Peace
+The Odyssey
+The Iliad
+The Bible
+The Quran
+Arabian Nights
+Minecraft
+Fortnite
+Pokémon
+Tetris
+Super Mario
+Call of Duty
+Grand Theft Auto
+The Sims
+League of Legends
+World of Warcraft
+Monopoly
+Scrabble
+Rubik's Cube
+Lego
+Dragon Ball
+One Piece
+Mona Lisa
+Guernica
+The Starry Night
+The Thinker
+Venus de Milo
+The Last Supper
+The Scream
+
+# Monuments and places
+Eiffel Tower
+Arc de Triomphe
+Notre-Dame
+Palace of Versailles
+Louvre
+Leaning Tower of Pisa
+Colosseum
+Sistine Chapel
+Vatican
+Big Ben
+Tower Bridge
+Buckingham Palace
+Stonehenge
+Statue of Liberty
+Empire State Building
+White House
+Hollywood
+Las Vegas
+Golden Gate Bridge
+Mount Rushmore
+Grand Canyon
+Niagara Falls
+Yellowstone
+Times Square
+Central Park
+Great Pyramid of Giza
+Sphinx
+Taj Mahal
+Great Wall of China
+Forbidden City
+Mount Fuji
+Machu Picchu
+Christ the Redeemer
+Sydney Opera House
+Kremlin
+Red Square
+Acropolis
+Parthenon
+Sagrada Família
+Berlin Wall
+Brandenburg Gate
+Burj Khalifa
+Petra
+Angkor Wat
+Easter Island
+Bermuda Triangle
+Atlantis
+Pompeii
+Babylon
+Mount Everest
+Mont Blanc
+Kilimanjaro
+Himalayas
+Alps
+Rocky Mountains
+Sahara
+Amazon rainforest
+Antarctica
+Siberia
+Dead Sea
+Nile
+Amazon River
+Mississippi
+Thames
+Great Barrier Reef
+Hawaii
+Silicon Valley
+Wall Street
+Area 51
+Chernobyl
+Hiroshima
+Auschwitz
+Alcatraz
+Disneyland
+Wimbledon
+Broadway
+Route 66
+North Pole
+South Pole
+Silk Road
+Panama Canal
+Suez Canal
+
+# History and historical figures
+Napoleon
+Julius Caesar
+Cleopatra
+Alexander the Great
+Charlemagne
+Louis XIV
+Marie Antoinette
+Joan of Arc
+Henry VIII
+Queen Victoria
+Elizabeth II
+Tutankhamun
+Nero
+Attila
+Genghis Khan
+Christopher Columbus
+Marco Polo
+Magellan
+Leonardo da Vinci
+Michelangelo
+Galileo
+Isaac Newton
+Albert Einstein
+Charles Darwin
+Marie Curie
+Louis Pasteur
+Nikola Tesla
+Thomas Edison
+Sigmund Freud
+Stephen Hawking
+Neil Armstrong
+Gandhi
+Nelson Mandela
+Martin Luther King
+Abraham Lincoln
+George Washington
+Winston Churchill
+Che Guevara
+Mother Teresa
+Socrates
+Plato
+Aristotle
+Confucius
+Buddha
+Jesus
+Muhammad
+Moses
+Nostradamus
+Rasputin
+Al Capone
+Jack the Ripper
+Blackbeard
+Billy the Kid
+Benjamin Franklin
+Florence Nightingale
+Amelia Earhart
+Rosa Parks
+Anne Frank
+French Revolution
+American Revolution
+World War I
+World War II
+Cold War
+Middle Ages
+Renaissance
+Stone Age
+Roman Empire
+Ancient Egypt
+Ancient Greece
+D-Day
+Moon landing
+Apollo 11
+Industrial Revolution
+Crusades
+Spanish Inquisition
+Gold Rush
+Wild West
+Trojan War
+Trojan Horse
+Black Death
+Great Depression
+Prohibition
+Boston Tea Party
+Great Fire of London
+
+# Artists, writers, musicians, athletes
+William Shakespeare
+Charles Dickens
+Jane Austen
+Mark Twain
+Agatha Christie
+Victor Hugo
+Jules Verne
+Edgar Allan Poe
+Ernest Hemingway
+J. K. Rowling
+Stephen King
+Mozart
+Beethoven
+Bach
+Chopin
+Picasso
+Van Gogh
+Claude Monet
+Salvador Dalí
+Andy Warhol
+Banksy
+Charlie Chaplin
+Walt Disney
+Alfred Hitchcock
+Steven Spielberg
+Marilyn Monroe
+Audrey Hepburn
+Elvis Presley
+Michael Jackson
+The Beatles
+Bob Marley
+Freddie Mercury
+Madonna
+David Bowie
+Bob Dylan
+Taylor Swift
+Beyoncé
+Coco Chanel
+Bruce Lee
+Pelé
+Maradona
+Lionel Messi
+Cristiano Ronaldo
+Usain Bolt
+Muhammad Ali
+Michael Jordan
+Serena Williams
+Tiger Woods
+Babe Ruth
+Steve Jobs
+Bill Gates
+Elon Musk
+Oprah Winfrey
+
+# Mythology and religion
+Zeus
+Poseidon
+Hades
+Athena
+Apollo
+Aphrodite
+Hercules
+Achilles
+Medusa
+Minotaur
+Cyclops
+Pegasus
+Icarus
+Prometheus
+Pandora
+Cupid
+Odin
+Loki
+Anubis
+Osiris
+Lucifer
+Adam and Eve
+Noah's Ark
+Tower of Babel
+Holy Grail
+Garden of Eden
+Apocalypse
+Fountain of Youth
+Philosopher's stone
+Pandora's box
+Valhalla
+Mount Olympus
+
+# Brands and technology
+Google
+Apple
+Microsoft
+Amazon
+Facebook
+Instagram
+TikTok
+YouTube
+Netflix
+Twitter
+Wikipedia
+ChatGPT
+iPhone
+PlayStation
+Nintendo
+Xbox
+Tesla
+Ferrari
+Coca-Cola
+McDonald's
+Starbucks
+Nutella
+Ikea
+Nike
+Adidas
+Rolex
+Disney
+NASA
+Artificial intelligence
+Virtual reality
+Bitcoin
+Internet
+Wi-Fi
+Bluetooth
+Barcode
+Social media
+Search engine
+Self-driving car
+
+# Science and nature
+Big Bang
+Black hole
+Milky Way
+Solar system
+North Star
+Northern lights
+Solar eclipse
+Shooting star
+Rainbow
+Greenhouse effect
+Global warming
+Ozone layer
+Wormhole
+Atomic bomb
+Nuclear power
+Theory of relativity
+Periodic table
+Tyrannosaurus
+Mammoth
+Neanderthal
+Great white shark
+Polar bear
+Giant panda
+Blue whale
+Coral reef
+Rainforest
+International Space Station
+Flying saucer
+Venus flytrap
+Killer whale
+Bald eagle
+Grizzly bear
+Hot spring
+Ice age
+Tectonic plate
+Speed of light
+Natural selection
+
+# Sports, holidays, society, everyday icons
+Olympic Games
+World Cup
+Tour de France
+Champions League
+Formula One
+Super Bowl
+World Series
+Stanley Cup
+Yellow jersey
+Christmas
+Halloween
+Easter
+Valentine's Day
+New Year's Eve
+Thanksgiving
+Carnival
+April Fools' Day
+Independence Day
+Mardi Gras
+Ramadan
+Hanukkah
+Black Friday
+Nobel Prize
+Academy Awards
+Eurovision
+Magic trick
+Treasure hunt
+Science fiction
+Comic book
+Cartoon
+Video game
+Fairy tale
+Rock and roll
+Hip hop
+Heavy metal
+Classical music
+Red carpet
+Time machine
+Magic carpet
+Magic wand
+Lightsaber
+Crystal ball
+Magic lamp
+Pirate ship
+Desert island
+Haunted house
+Roller coaster
+Ferris wheel
+Hot air balloon
+Ice cream
+Hot dog
+French fries
+Fish and chips
+Peanut butter
+Apple pie
+Fortune cookie
+Cotton candy
+Birthday cake
+Chocolate chip cookie
+Afternoon tea
+Fast food
+Pizza
+Sushi
+Hamburger
+Croissant
+Champagne
+Knight
+Samurai
+Ninja
+Viking
+Pharaoh
+Gladiator
+Musketeer
+Cowboy
+Pirate
+Vampire
+Zombie
+Wizard
+Ghost
+Unicorn
+Dragon
+Mermaid
+Superhero
+Astronaut
+Robot
+Mummy
+Dinosaur
+Lighthouse
+Windmill
+Scarecrow
+Snowman
+Treasure chest
+Message in a bottle
