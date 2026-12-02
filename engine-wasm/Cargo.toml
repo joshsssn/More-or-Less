@@ -1,9 +1,10 @@
 [package]
-name = "vecto-engine"
+name = "more-or-less-engine"
 version = "0.1.0"
 edition = "2021"
-description = "Moteur de jeu Vecto : arithmétique de vecteurs de mots, k-NN exact et zone d'exclusion, compilé en WebAssembly"
-license = "MIT"
+description = "Game engine for More or Less: word-vector arithmetic, exact k-NN and exclusion zone, compiled to WebAssembly"
+license-file = "../LICENSE"
+publish = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
