@@ -364,4 +364,105 @@ Trois juges, du plus indépendant au moins indépendant : 66 formules neuves jam
 
 Le classement des trois modèles entraînés, sur les formules neuves avec les règles du jeu : Qwen (73 % / 89 %), fusion (65 % / 86 %), Wikipedia2Vec (39 % / 62 %).
 
-*La suite de la nuit est écrite ci-dessous.*
+## 14. Matin du 4 décembre : le second tour, celui qui a marché
+
+Au réveil, le bilan du premier tour était clair mais décevant : trois tables entraînées, un espace réellement meilleur, et aucun gain démontrable dans le jeu. La consigne a alors été élargie : pousser aussi haut que possible, avec plus de données et plus d'entraînement, y compris en touchant aux poids de Qwen si nécessaire, à condition que tout reste documenté.
+
+### Un par qui veut de nouveau dire quelque chose
+
+Premier correctif, indépendant du modèle. Depuis le classement par catégorie, le par valait 2 pour 1 479 cibles sur 1 484. Il a été redéfini : c'est le plus petit nombre de mots pour lequel atteindre le rang 1 n'est plus un coup de chance (une part suffisante de formules plausibles y arrive), plafonné à 4. Le seuil a été réglé pour obtenir une répartition utile.
+
+### Un juge plus grand, écrit par quelqu'un qui ne sait rien
+
+Avec 66 formules, un écart de 4 points représente trois formules : on ne peut rien trancher. Un nouveau jeu de 200 formules a donc été commandé à un agent distinct, à qui on n'a donné que la liste des cibles, le dictionnaire et les formules déjà existantes à ne pas réutiliser. Il n'a vu ni table, ni résultat, ni ce journal. Cent noms propres, cent mots communs, toutes les formules vérifiées contre le dictionnaire. Leurs cibles ont été retirées de toutes les données d'entraînement.
+
+Ce juge a d'abord été appliqué aux tables du premier tour, et il a confirmé qu'il ne fallait pas les déployer.
+
+| Table du premier tour | Réponse en #1 | Top 5 | Face au pack en ligne, formule par formule |
+|---|---|---|---|
+| Pack en ligne | 61 % | 79 % | – |
+| Qwen entraînée sur les définitions | 49 % | 74 % | mieux sur 38, moins bien sur 64 |
+| Mélange à parts égales | 61 % | 82 % | mieux sur 47, moins bien sur 39 |
+| Fusion entraînée | 42 % | 65 % | mieux sur 40, moins bien sur 84 |
+
+Le léger avantage observé sur 66 formules était du bruit. Sur 200, l'entraînement sur les définitions seules *dégrade* le jeu. Et le score honnête du pack en ligne descend encore : 61 % et 79 %, là où le banc d'origine annonçait 81 % et 93 %.
+
+Au passage, une erreur de protocole a été repérée et corrigée : ajouter ce juge rebattait la répartition des entrées mises de côté, de sorte que des entrées vues à l'entraînement se retrouvaient dans le jeu de test. La répartition est maintenant figée une fois pour toutes, et les cibles du juge en sont retirées sans rien rebattre.
+
+### Le diagnostic : une définition n'est pas une association d'idées
+
+Le dictionnaire définit la baleine comme un « mammifère marin de très grande taille ». Un joueur écrit `mer + grand + animal`. L'entraînement apprenait la première langue et on le jugeait sur la seconde.
+
+Trois sources ont été ajoutées.
+
+| Source | Exemples | Nature |
+|---|---|---|
+| Définitions du Wiktionnaire | 43 182 | Déjà utilisées |
+| Introductions Wikipédia des noms propres | 1 304 | Déjà utilisées |
+| Listes de mots apparentés du Wiktionnaire (synonymes, termes plus généraux, vocabulaire lié) | 4 778 | Nouveau |
+| Introductions Wikipédia des noms communs | 6 524 | Nouveau |
+| **Indices « façon joueur » pour chacune des 1 484 cibles** | 7 094 | Nouveau, synthétique |
+
+La dernière source est la plus importante et la plus discutable, donc elle doit être décrite précisément. Pour chaque cible du jeu, un modèle de langue a rédigé quatre formules qu'un joueur pourrait taper et douze associations supplémentaires, selon une consigne conservée dans le dépôt (`pipeline/data/BRIEF_clues.md`). Exemples : pour « matelot », `marin + bateau`, `mer + équipage + bleu` ; pour « cigare », `fumer + Cuba`, `tabac + fumée + riche`. 90 % des mots proposés existent dans le dictionnaire, les autres sont écartés. Ce sont des données écrites par une machine, pas observées chez des joueurs : elles disent ce qu'un modèle de langue croit qu'un joueur écrirait.
+
+### Ce qui a fait la différence
+
+Les formules « façon joueur » des cibles de validation, jamais vues à l'entraînement, ont servi à choisir les réglages, cette fois sous les règles complètes du jeu.
+
+| Table Qwen | Réponse en #1 | Top 5 |
+|---|---|---|
+| Pack en ligne | 43 % | 58 % |
+| Entraînée sur les définitions enrichies, sans indices de joueur | 38 % | 59 % |
+| Avec les indices de joueur | 47 % | 67 % |
+| Idem, avec la règle de masquage des synonymes dans l'objectif | 51 % | 69 % |
+| **Idem, avec une température d'entraînement plus douce** | **55 %** | **71 %** |
+
+Trois enseignements.
+
+- *Les définitions enrichies seules n'apportent toujours rien au jeu.* Ce sont bien les indices de joueur qui comptent.
+- *L'objectif doit connaître les règles.* Au premier tour, intégrer le masquage des synonymes à l'entraînement n'avait rien donné. Avec les bonnes données, cela rapporte 4 points : inutile que le modèle dépense son énergie à battre des réponses que le jeu n'affiche jamais.
+- *Le mélange avec la table de départ, utile au premier tour, ne l'est plus.* Il diluait un apprentissage qui, cette fois, va dans le bon sens.
+
+Le candidat a été fixé et consigné dans l'historique du dépôt avant d'ouvrir le juge, avec la même règle de décision qu'au premier tour.
+
+### Le verdict du second tour
+
+Sur le juge de 200 formules, dont aucune cible n'a servi à l'entraînement, sous les règles du jeu.
+
+| Table | Réponse en #1 | Top 3 | Top 5 |
+|---|---|---|---|
+| Pack en ligne | 61 % | 75 % | 79 % |
+| **Qwen entraînée avec les indices de joueur** | **80 %** | **88 %** | **92 %** |
+| Fusion, même entraînement | 74 % | 86 % | 90 % |
+| Wikipedia2Vec, même entraînement | 39 % | 56 % | 63 % |
+
+Formule par formule, la table Qwen fait mieux que le pack en ligne sur 67 formules, moins bien sur 13, pareil sur 120 (test des signes : p inférieur à un milliardième). Sur les 66 formules du premier juge, elle passe de 67 % à 79 % en première place. Sur les formules de joueur des 132 cibles de test, que rien n'avait touché jusque-là, de 41 % à 56 % en première place et de 55 % à 69 % dans le top 5.
+
+La règle demandait 5 points d'écart. Il y en a 19 sur la première place et 13 sur le top 5. La table a été déployée.
+
+**Le classement final des trois points de départ ne change pas** : Qwen, puis la fusion, puis Wikipedia2Vec loin derrière. La fusion n'a jamais dépassé Qwen seul sur les formules ; accoler un espace plus faible à un espace plus fort l'affaiblit.
+
+### Le jeu tel qu'il se joue vraiment
+
+Les juges ci-dessus ignorent une règle : les mots tabous sont refusés. Or l'entraînement rapproche de chaque cible les mots qui la décrivent, donc ces mots deviennent plus souvent tabous. Une simulation a été faite sur les 239 cibles mises de côté : on retire de leurs indices naturels ceux qui sont tabous, on tire des formules au hasard dans ce qui reste, et on applique toutes les règles.
+
+| Table | Indices naturels devenus tabous | Formule de 3 mots : victoire (top 5) | Formule de 3 mots : rang 1 |
+|---|---|---|---|
+| Pack en ligne | 8 % | 48 % | 29 % |
+| Table entraînée, cibles jamais vues | 11 % | 62 % | 42 % |
+
+Le gain résiste à la règle des tabous. Les listes de tabous deviennent aussi plus parlantes. Pour « Godzilla », l'ancien pack interdisait King Kong, Goku, Hulk, Dragon Ball et Yéti ; la table entraînée interdit monstre, King Kong, géant, dinosaure et créature, ce qui ressemble davantage au jeu Taboo qu'on voulait.
+
+### Ce qui est en ligne, et ce qu'on ne sait pas
+
+La table mise en ligne utilise les mêmes réglages, mais entraînée sur toutes les cibles, y compris celles qui avaient été mises de côté pour l'évaluation. C'est la pratique habituelle une fois une méthode validée. Conséquence : les scores annoncés plus haut sont ceux de la version d'évaluation ; pour la version en ligne, il n'existe plus de cible jamais vue sur laquelle la mesurer.
+
+Trois réserves doivent accompagner ce résultat.
+
+- **Le jeu est peut-être devenu trop facile.** Sur les cibles de la simulation, une fois entraînées, 24 % des indices naturels sont tabous, mais une formule de 3 mots tirée des indices restants gagne presque à coup sûr. Ce chiffre est gonflé, puisque ces indices ont servi à l'entraînement, mais il annonce un jeu où l'on gagne souvent au premier essai. Les deux leviers pour le durcir sont dans la configuration du pack : le nombre de mots tabous et le rang exigé pour gagner. Ils n'ont pas été touchés sans retour d'un joueur.
+- **Le juge et les données d'entraînement ont le même genre d'auteur.** Les indices comme les 200 formules ont été écrits par des modèles de langue. Un vrai joueur associe peut-être autrement. Seul un retour humain tranchera.
+- **Le premier joueur n'a pas encore rejoué.** Ses formules sur « Daft Punk », qui donnaient les rangs 92 et 46 sur la première version, donnent maintenant le rang 1. Mais c'est justement le cas sur lequel tout a été réglé.
+
+Le par a été recalculé pour la nouvelle table, plus exigeant puisque les formules courtes y réussissent mieux : 323 cibles à 2 mots, 808 à 3, 353 à 4.
+
+*La suite est écrite ci-dessous.*
