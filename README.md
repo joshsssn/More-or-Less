@@ -105,9 +105,9 @@ E = normalise(E0 · M + Δ)      E0: starting table · M: one shared 256×256 ma
 | Qwen + Wikipedia2Vec fusion, specialised | 74% | 86% | 90% |
 | Wikipedia2Vec, specialised | 39% | 56% | 63% |
 
-Formula by formula the specialised Qwen table beats the previous pack on 67, loses on 13 and ties on 120. With taboo words actually refused, a random 3-word formula built from the remaining natural clues of an unseen target wins 62% of the time, against 48% before.
+Formula by formula the specialised Qwen table beats the previous pack on 67, loses on 13 and ties on 120. In the situation of a real game (a target the table was trained on, a formula it never saw, taboo words refused; 1,500 formulas from a second writer, `pipeline/data/player_clues_wave2.jsonl`), it wins 78% of the accepted formulas against 36% for the previous pack. Adding that second wave to the training data brought no further gain, so it is kept as a test set. With taboo words actually refused, a random 3-word formula built from the remaining natural clues of an unseen target wins 62% of the time, against 48% before.
 
-Caveats: the clues and the judge were both written by language models, not by players; the shipped table is retrained on every target with the validated settings, so its own held-out score cannot be measured; and the game may now be too easy on targets whose clues it was trained on.
+Caveats: the clues and the judge were both written by language models, not by players; the shipped table is retrained on every target with the validated settings, so its own held-out score cannot be measured; the game may now be too easy on targets whose clues it was trained on; and because training pulls a target's most obvious descriptors close to it, 41% of natural formulas now contain a taboo word and are refused.
 
 The tables are in [`models/`](models), the full account in [`docs/decision.md`](docs/decision.md) (in French), and the scripts behind all these numbers in [`pipeline/`](pipeline) and [`pipeline/spike/`](pipeline/spike).
 
