@@ -220,6 +220,85 @@ Les règles validées (classement par catégorie, synonymes masqués, top 5, app
 
 Un avertissement du joueur a évité un échec de la nuit : l'écran s'éteint et se verrouille tout seul. Vérification faite dans le journal système, l'ordinateur n'a pas de veille classique mais une « veille moderne », qui se déclenche dès que l'écran s'éteint, après 20 minutes. La nuit précédente, il y était entré à 21 h 36 et n'en était sorti qu'à 3 h 52. Désactiver la mise en veille ne suffisait pas. Pour la nuit, l'extinction de l'écran a été désactivée et un petit processus maintient le système éveillé ; les valeurs d'origine sont notées pour être rétablies à la fin.
 
-## 12. Nuit du 3 au 4 décembre
+## 12. Nuit du 3 au 4 décembre : regarder dans Qwen
 
-*Section écrite au fil de la nuit.*
+Avant de spécialiser quoi que ce soit, on a voulu savoir si le point de départ pouvait être amélioré en intervenant directement sur ce que le modèle produit. Deux examens, sans aucune donnée d'entraînement.
+
+### Quelle couche lire ?
+
+Le jeu utilise la sortie finale de Qwen, qui est entraînée pour retrouver des documents. L'hypothèse : les couches intermédiaires portent une représentation plus conceptuelle, moins liée à la forme du mot. On a extrait l'état de 13 couches pour les 17 101 entrées, transformé chacune en table de 256 dimensions, et noté chaque table sur le banc.
+
+| Couche (sur 36) | Cible en #1 | Top 5 | Fuite orthographique | Cosinus entre deux noms propres |
+|---|---|---|---|---|
+| 8 | 9 % | 9 % | 5,9 % | 0,55 |
+| 16 | 17 % | 19 % | 2,4 % | 0,60 |
+| 20 | 19 % | 24 % | 1,9 % | 0,55 |
+| 24 | 28 % | 40 % | 2,8 % | 0,44 |
+| 28 | 60 % | 81 % | 4,7 % | 0,34 |
+| 32 | 76 % | 95 % | 5,7 % | 0,24 |
+| **36 (sortie)** | **81 %** | **93 %** | **8,2 %** | **0,22** |
+
+L'hypothèse était fausse pour le jeu : la dernière couche est de loin la meilleure, et la qualité monte presque sans interruption à partir de la couche 24. Deux observations restent intéressantes. La fuite orthographique est la plus faible au milieu du réseau et augmente vers la sortie : c'est en fin de calcul que le modèle « se souvient » de la forme du mot. À l'inverse, l'îlot des noms propres est beaucoup plus marqué au milieu (cosinus 0,60) qu'à la sortie (0,22) : les dernières couches le résorbent en partie, sans le faire disparaître.
+
+On garde donc la sortie finale.
+
+### Effacer un concept au scalpel
+
+Seconde intervention : retirer des vecteurs l'information dont on ne veut pas. La méthode (LEACE, effacement de concept par moindres carrés) calcule en une fois le plus petit changement à appliquer aux vecteurs pour qu'aucun modèle linéaire ne puisse plus y lire un concept donné. On mesure le résultat avec une sonde : un classifieur linéaire entraîné à deviner le concept à partir du vecteur.
+
+**Ce que la sonde lisait avant.** À partir du seul vecteur d'un mot, elle devine sa première lettre dans 91 % des cas (le hasard donnerait 12 %), et si c'est un nom propre dans 99 % des cas. Malgré la consigne « ignore l'orthographe », la forme du mot reste donc très lisible dans l'espace.
+
+| Opération | Directions retirées | Sonde « première lettre » | Cible en #1 | Top 5 | Cosinus entre noms propres |
+|---|---|---|---|---|---|
+| Aucune | 0 | 91 % | 81 % | 93 % | 0,22 |
+| Effacer la première lettre | 25 | 9 % | 72 % | 93 % | 0,12 |
+| **Effacer la première lettre et la longueur** | 26 | 9 % | **84 %** | **97 %** | 0,08 |
+| Effacer les deux premières lettres et la longueur | 52 | 8 % | 74 % | 93 % | 0,05 |
+| Effacer toutes les lettres, la première et la longueur | 52 | 9 % | 81 % | 93 % | 0,01 |
+| Effacer « c'est un nom propre » | 1 | 91 % | 72 % | 93 % | 0,00 |
+
+**Ce qu'il faut en retenir.**
+
+- *L'effacement fonctionne au sens technique.* Après l'opération, la sonde retombe au niveau du hasard : l'information a bien disparu de ce qu'un modèle linéaire peut lire.
+- *Il ne change presque rien au jeu.* Les écarts entre variantes (72 % à 84 %) correspondent à trois ou quatre formules sur 58 : c'est du bruit. La fuite orthographique mesurée sur les voisins ne baisse que de 8,2 % à 6,9 %, parce que l'essentiel de cette « fuite » tient à des ressemblances de forme plus profondes que la première lettre.
+- *L'îlot des noms propres n'est pas une direction.* Retirer la direction « nom propre » ramène bien le cosinus moyen entre noms à 0,00 et aveugle la sonde, mais le classement dans tout le dictionnaire ne s'améliore pas (7 % des noms en #1, comme avant). Les noms ne sont pas simplement décalés le long d'un axe : ils forment un amas de forme plus complexe. C'est cohérent avec l'échec du recentrage par catégorie constaté plus tôt.
+
+La variante « première lettre et longueur » a été gardée comme table de départ, parce qu'elle est la moins mauvaise et qu'elle n'abîme rien. Mais ce n'est pas par là que le jeu s'améliorera, et il aurait été faux d'annoncer le contraire.
+
+## 13. Nuit du 3 au 4 décembre : nos propres tables
+
+### Les données
+
+Chaque entrée du dictionnaire a été reliée à une définition, dont on ne garde que les mots présents dans le dictionnaire, ramenés à leur lemme, hors mots de la même famille et hors remplissage (« action », « manière », « relatif »…).
+
+- Mots communs : le Wiktionnaire français. 15 531 des 15 745 mots y ont une définition.
+- Noms propres et expressions : les premières phrases de l'article Wikipédia. 1 328 sur 1 356 en ont une.
+
+Au total 44 486 exemples couvrant 15 832 entrées, avec 5 indices en moyenne. Quelques exemples tirés au hasard : `religion + prière → litanie`, `autorité + absolu → dictature`, `tendre + embûche + piège → insidieux`, `poisson + mer + corps + mince + mâchoire → anchois`. Tout n'est pas propre : une note de grammaire donne `complément + indirect → luire`.
+
+Ces définitions sont nettement plus arides que les formules d'un joueur. Avant tout entraînement, à partir de trois mots de sa définition, la table Qwen ne retrouve le mot défini en première place que dans 2,3 % des cas, et dans le top 5 dans 8 % des cas.
+
+### La séparation des données
+
+Avant d'entraîner, les entrées ont été réparties une fois pour toutes : 80 % pour l'entraînement, 10 % pour choisir les réglages et le moment d'arrêt, 10 % pour le verdict. Les 133 cibles des deux jeux de formules sont exclues des trois.
+
+### Le modèle
+
+Une table statique d'un vecteur de 256 dimensions par entrée, écrite comme `E = normaliser(E0 · M + Δ)`.
+
+- `M` est une transformation commune à toutes les entrées. Elle remodèle l'espace entier, donc ce qu'elle apprend profite aussi aux entrées qu'elle n'a jamais vues comme cibles.
+- `Δ` laisse chaque entrée bouger pour son propre compte, sous une pénalité qui la retient près de son point de départ.
+
+L'objectif est la règle du jeu : on tire au hasard 2 à 4 indices d'une définition, on additionne leurs vecteurs, et la cible doit être la plus proche parmi les entrées de sa catégorie.
+
+Un piège a été évité à la conception. Une entrée qui n'est jamais cible pendant l'entraînement (entrée mise de côté, ou sans définition) ne doit pas non plus servir de mauvaise réponse. Sinon le modèle apprend simplement qu'elle n'est jamais la bonne et l'éloigne de tout, ce qui fausserait le verdict et abîmerait le jeu.
+
+### Les trois points de départ
+
+| Table | Contenu |
+|---|---|
+| A | Qwen, sortie finale, première lettre et longueur effacées |
+| B | Wikipedia2Vec. Les 366 entrées qu'il ne connaît pas sont reconstituées à partir de leur vecteur Qwen ; cette reconstitution est médiocre (cosinus 0,47 avec le vrai vecteur sur des entrées connues) |
+| C | Les deux vecteurs de chaque entrée accolés, puis réduits à 256 dimensions |
+
+*La suite de cette section est écrite au fil de la nuit.*

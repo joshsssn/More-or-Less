@@ -96,30 +96,42 @@ def main():
                     help="results this close to a single operand are its near-synonyms and do not count")
     ap.add_argument("--pool", type=int, default=8000, help="operands a player plausibly thinks of")
     ap.add_argument("--nouns", type=int, default=900, help="common nouns kept as target candidates")
+    ap.add_argument("--table", default=None,
+                    help="ready-made N x dim table (e.g. a trained one): skips centring and PCA")
+    ap.add_argument("--par-gold", type=float, default=0.10,
+                    help="par = fewest words for which this share of plausible formulas reaches rank 1")
     ap.add_argument("--daily-density", type=float, default=0.3,
                     help="share of plausible 3-word formulas that must win for a target to be a daily")
     a = ap.parse_args()
     rng = random.Random(0)
 
     vocab = json.loads((CACHE / f"vocab_{a.lang}.json").read_text(encoding="utf-8"))
-    raw = np.load(CACHE / f"emb_{a.lang}.npy").astype(np.float32)
     names = [w["w"] for w in vocab]
     folded = [fold(n) for n in names]
     index = {f: i for i, f in enumerate(folded)}
     N = len(names)
-    assert raw.shape[0] == N, "embeddings and vocabulary are out of sync: rerun 02_embed.py"
-    report = {"lang": a.lang, "entries": N, "raw_dim": int(raw.shape[1]), "dim": a.dim}
+    report = {"lang": a.lang, "entries": N, "dim": a.dim}
 
     # 1. isotropy --------------------------------------------------------------------------
-    report["mean_cosine_raw"] = isotropy(raw)
-    x = raw - raw.mean(0)
-    pca = PCA(n_components=a.dim, random_state=0).fit(x)
-    report["variance_kept"] = float(pca.explained_variance_ratio_.sum())
-    x = pca.transform(x)
-    x /= np.linalg.norm(x, axis=1, keepdims=True)
+    if a.table:
+        x = np.load(a.table).astype(np.float32)
+        assert x.shape == (N, a.dim), f"table {x.shape} does not match the dictionary ({N}, {a.dim})"
+        x /= np.linalg.norm(x, axis=1, keepdims=True)
+        report["table"] = Path(a.table).name
+        log(f"[{a.lang}] {N} entries · using table {Path(a.table).name} as is")
+    else:
+        raw = np.load(CACHE / f"emb_{a.lang}.npy").astype(np.float32)
+        assert raw.shape[0] == N, "embeddings and vocabulary are out of sync: rerun 02_embed.py"
+        report["raw_dim"] = int(raw.shape[1])
+        report["mean_cosine_raw"] = isotropy(raw)
+        x = raw - raw.mean(0)
+        pca = PCA(n_components=a.dim, random_state=0).fit(x)
+        report["variance_kept"] = float(pca.explained_variance_ratio_.sum())
+        x = pca.transform(x)
+        x /= np.linalg.norm(x, axis=1, keepdims=True)
+        log(f"[{a.lang}] {N} entries · mean cosine of random pairs {report['mean_cosine_raw']:.3f} -> "
+            f"{isotropy(x):.3f} · PCA keeps {100 * report['variance_kept']:.1f}% of the variance")
     report["mean_cosine_processed"] = isotropy(x)
-    log(f"[{a.lang}] {N} entries · mean cosine of random pairs {report['mean_cosine_raw']:.3f} -> "
-        f"{report['mean_cosine_processed']:.3f} · PCA keeps {100 * report['variance_kept']:.1f}% of the variance")
 
     # 2. int8 quantisation ------------------------------------------------------------------
     q = np.round(127.0 * x / np.abs(x).max(1, keepdims=True)).astype(np.int8)
@@ -190,16 +202,19 @@ def main():
                 good = (r <= 3).nonzero().flatten()
                 pick = good[ops[good].max(1).values.argmin()]
                 example = [[int(i), 1] for i in ops[pick].tolist()]
-        density = {}
+        density, gold = {}, {}
         for k in (2, 3, 4):
             ops = torch.tensor([rng.sample(wide, k) for _ in range(1500)], device=DEV)
-            density[k] = float((ranks(W, W[ops].sum(1), t, ops, outside, a.mask_sim) <= a.win_rank).float().mean())
-        par = next((k for k in (2, 3, 4) if density[k] >= 0.08), 5)
+            r = ranks(W, W[ops].sum(1), t, ops, outside, a.mask_sim)
+            density[k] = float((r <= a.win_rank).float().mean())
+            gold[k] = float((r == 1).float().mean())
+        # par: how many words it takes before hitting rank 1 stops being a fluke
+        par = next((k for k in (2, 3, 4) if gold[k] >= a.par_gold), 5)
         reachable = min(best.values()) <= 3 and density[4] >= 0.01
         if reachable:
             # a daily target must be forgiving: plenty of plausible formulas win, and it reads well
-            daily = density[3] >= a.daily_density and par <= 3 and len(names[t]) <= 22
-            targets.append({"id": t, "par": par, "density": round(density[3], 4), "daily": daily,
+            daily = density[3] >= a.daily_density and par <= 4 and len(names[t]) <= 22
+            targets.append({"id": t, "par": par, "density": round(density[3], 4), "gold": round(gold[3], 4), "daily": daily,
                             "sol": example or []})
             stats["par"][par] = stats["par"].get(par, 0) + 1
         else:
