@@ -1,180 +1,225 @@
-# Journal des décisions — More or Less
+# Journal de bord — More or Less
 
-Ce document reprend les décisions prises pendant la conception du jeu, avec pour chacune la raison, la mesure qui la justifie quand il y en a une, et les options écartées. Il sert de mémoire au projet : avant de rouvrir une question, vérifier ici si elle a déjà été tranchée et sur quelle base.
+Ce document raconte le projet dans l'ordre où il s'est fait : ce qu'on a essayé, pourquoi, ce que ça a donné, et ce que les retours ont changé. Ce n'est pas un règlement. C'est la mémoire du projet : avant de rouvrir une question, on peut y vérifier si elle a déjà été posée et ce que la mesure avait répondu.
 
-Dernière mise à jour : 3 décembre 2026.
+Le jeu est en ligne sur https://joshsssn.github.io/More-or-Less/.
 
-## Le projet en une phrase
+## Lire les chiffres avec prudence
 
-Un jeu web quotidien où une cible est affichée et où le joueur écrit une formule de mots reliés par `+` et `−` (`roi − homme + femme ≈ reine`) dont le résultat doit tomber sur la cible, avec le moins de mots possible. Tout repose sur un embedding de mots : c'est le principe du jeu et le sujet du cours (NLP for business).
+Presque toutes les mesures viennent d'un banc de formules « intuitives » écrites à la main, du type `fer + Paris + monument → Tour Eiffel` : 45 formules au début, 58 ensuite. Il a deux limites.
 
-## Avertissement sur les chiffres
+- Les formules ont été écrites en connaissant la réponse. Elles sont plus faciles que ce qu'un joueur tente réellement.
+- Deux seuils du jeu (taille de la zone taboue, masquage des synonymes) ont été réglés sur ce même banc.
 
-Presque toutes les mesures ci-dessous viennent d'un banc de formules « intuitives » écrites à la main par l'auteur des tests (45 formules au départ, 58 ensuite), comme `fer + Paris + monument → Tour Eiffel`. Ce banc a deux limites :
-
-- les formules ont été écrites en connaissant la réponse, donc elles sont plus faciles que ce qu'un vrai joueur tente ;
-- deux seuils (zone taboue, masquage des synonymes) ont été réglés sur ce même banc.
-
-Les pourcentages indiquent donc une direction fiable, pas une performance garantie en jeu. Le seul retour réel de joueur à ce jour a été négatif sur la première version en ligne (voir D11 et D12).
+Les pourcentages donnent donc une direction fiable, pas une performance garantie. Un second jeu de formules, écrit avant tout entraînement et jamais utilisé pour régler quoi que ce soit, sert de juge pour les modèles entraînés (voir la nuit du 3 au 4 décembre).
 
 ---
 
-## Décisions actées
+## 1. Le point de départ
 
-### D1 — Architecture : tout précalculé, rien sur un serveur
+L'idée : un jeu web quotidien, dans l'esprit de Wordle et de Cémantix, bâti sur l'arithmétique des embeddings de mots (`roi − homme + femme ≈ reine`). Une cible est affichée, le joueur écrit une formule de mots reliés par `+` et `−`, et il gagne si le résultat tombe sur la cible, avec le moins de mots possible. C'est un projet pour un cours de NLP for business : l'embedding n'est pas un détail d'implémentation, c'est le sujet.
 
-- **Décision.** Les vecteurs sont calculés une fois hors ligne. Le site est statique, hébergé sur GitHub Pages. Le moteur du jeu est en Rust compilé en WebAssembly ; l'interface est en Svelte + TypeScript.
-- **Pourquoi.** Contrainte du cours (Rust/WebAssembly pour le moteur) et contrainte de coût (aucun serveur, aucune API payante). L'interface n'avait pas de contrainte de langage : Svelte a été retenu pour la qualité du rendu.
-- **Mesure.** Le moteur classe les 17 000 entrées en 1 à 2 ms dans le navigateur, donc une recherche exacte suffit, sans index approximatif.
+Le cahier des charges initial fixait :
 
-### D2 — Nom : More or Less
+- un site entièrement statique sur GitHub Pages, sans serveur ni API payante ;
+- un moteur en Rust compilé en WebAssembly ;
+- un dictionnaire de 50 000 à 65 000 entrées par langue, en français et en anglais ;
+- des vecteurs produits par Qwen3-Embedding-4B, avec une consigne d'encodage imposée, réduits à 256 dimensions et quantifiés sur un octet ;
+- une « zone d'exclusion » interdisant au joueur les 500 mots les plus proches de la cible ;
+- une victoire quand la cible entre dans les 5 premiers résultats.
 
-- **Décision.** Le jeu s'appelle « More or Less », avec « Plus ou moins. » comme signature en français.
-- **Écarté.** Vecto (nom de travail, trop technique), Somme Toute (intraduisible), Cosinus, Motéquation.
+Plusieurs de ces choix n'ont pas survécu à la mesure. La suite raconte lesquels et pourquoi.
 
-### D3 — Licence : tous droits réservés
+## 2. Soir du 2 décembre : vérifier que l'idée tient avant de coder
 
-- **Décision.** Le dépôt est public mais sans licence d'utilisation.
-- **Limite connue.** Le droit d'auteur protège le code, le nom et l'habillage, pas l'idée du jeu. Les données dérivent de Lexique383 et de Wikipédia (CC BY-SA), créditées dans le README.
+La première demande a été explicite : ne pas se lancer tête baissée, et savoir tout de suite si le concept n'avait aucune chance. On a donc commencé par un test de faisabilité au lieu d'écrire le jeu : 25 000 lemmes français et 190 noms propres, encodés avec le petit modèle Qwen 0.6B et la consigne du cahier des charges.
 
-### D4 — Langue : français uniquement
+**Ce qui marchait.** Le post-traitement prévu fait son travail : le cosinus moyen entre deux mots au hasard passe de 0,38 à 0,00 après centrage et réduction, et la quantification sur un octet ne dégrade rien de visible. Toutes les cibles avaient au moins une solution.
 
-- **Décision (3 décembre).** Le jeu ne vise plus que le français.
-- **Pourquoi.** Concentrer l'effort : chaque étape (dictionnaire, banc de formules, données d'entraînement, validation) doit être faite et jugée par langue, et le banc de formules n'existe qu'en français.
-- **Conséquence.** Le pack anglais déjà généré n'est plus maintenu ni proposé. L'interface reste traduisible, mais seule la version française est livrée.
+**Premier problème : l'espace encodait l'orthographe autant que le sens.** `roi + femme − homme` répondait « royale, rosir, rosace ». Les solutions trouvées automatiquement passaient par les lettres : `nappe + croisade → Napoléon`, `juin + jus → Japon`. Les formules qu'un humain écrirait échouaient : `père + espace + méchant` donnait « papa, baba, paternaliste ».
 
-### D5 — Modèle d'embedding de départ : Qwen3-Embedding-4B
+**Second problème : interdire 500 voisins rendait le jeu injouable.** Avec cette zone, le meilleur mot encore autorisé n'avait que 0,21 de similarité avec la cible. Pour « Titanic », il restait « Newton » et « damner ».
 
-- **Décision.** Les vecteurs viennent de Qwen3-Embedding-4B, chargé en 4-bit (2,66 Go de VRAM sur une RTX 3050 Ti de 4 Go, 8 minutes pour 17 000 entrées).
-- **Mesure** (45 formules, réponse attendue classée parmi tout le dictionnaire, règles de l'époque) :
+| Taille de la zone interdite (sur 25 000 mots) | `A + B` atteint le top 5 | Triplets plausibles gagnants |
+|---|---|---|
+| 100 voisins | 96 % des cibles | 3,5 % |
+| 200 voisins | 65 % | 1,4 % |
+| 500 voisins | 6 % | 0,15 % |
+
+Le concept n'était pas condamné, mais pas avec les réglages prévus. À ce moment, le cahier des charges a cessé d'être une contrainte : la consigne est devenue « un jeu qui marche, avec l'embedding et les réglages qu'il faut ».
+
+## 3. Choisir le modèle d'embedding
+
+Pour comparer des candidats, on a écrit le banc de 45 formules intuitives et une mesure de la fuite orthographique (part des plus proches voisins qui partagent les trois premières lettres sans être de la même famille).
+
+### La consigne compte plus que le modèle
+
+Cinq façons d'interroger le petit modèle ont été comparées.
+
+| Consigne (Qwen 0.6B) | Réponse en #1 | Top 5 | Fuite orthographique |
+|---|---|---|---|
+| Celle du cahier des charges | 7 % | 35 % | 15,9 % |
+| Aucune | 12 % | 26 % | 14,5 % |
+| Une définition rédigée en français | 9 % | 37 % | 16,6 % |
+| Moyenne de quatre formulations | 7 % | 35 % | 19,4 % |
+| **« Représente le sens ; ignore l'orthographe et la prononciation »** | **28 %** | **49 %** | **7,5 %** |
+
+Demander explicitement au modèle d'ignorer l'orthographe a quadruplé le taux de réponses exactes. C'est resté le levier le plus rentable de tout le projet.
+
+### Les autres candidats
 
 | Modèle | Réponse en #1 | Top 5 | Rang médian |
 |---|---|---|---|
-| **Qwen3-Embedding-4B, consigne « le sens, pas l'orthographe »** | **30 %** | **56 %** | **#5** |
+| **Qwen3-Embedding-4B (4-bit), consigne « sens »** | **30 %** | **56 %** | **#5** |
 | Qwen3-Embedding-0.6B, même consigne | 28 % | 49 % | #7 |
 | Wikipedia2Vec | 15 % | 32 % | #22 |
-| Qwen3-Embedding-0.6B, sans consigne | 12 % | 26 % | #36 |
-| Qwen3-Embedding-0.6B, consigne du plan initial | 7 % | 35 % | #14 |
 | multilingual-e5-large | 5 % | 19 % | #60 |
 | multilingual-e5-small | 9 % | 16 % | #552 |
 
-- **Écarté.**
-  - *multilingual-e5 (small et large)* : nettement moins bons, et deux fois plus de fuite orthographique.
-  - *Qwen 0.6B* : proche du 4B en #1 mais moins bon en top 5 et top 20.
-  - *Wikipedia2Vec* : écarté à ce stade parce qu'une somme de mots communs n'atteignait presque jamais un nom propre (Harry Potter au rang #8436). **Ce verdict est rouvert**, voir « Questions ouvertes ».
+- **Wikipedia2Vec** (un word2vec qui apprend dans le même espace les mots et les articles Wikipédia) a été essayé parce que l'arithmétique de mots est native dans word2vec. Sur les mots communs il est excellent (`roi − homme + femme → reine` en #1, presque pas de fuite orthographique). Mais une somme de mots communs n'y atteint presque jamais un nom propre : Harry Potter sortait au rang #8436 pour `magie + école + garçon`. Or les cibles amusantes sont justement des noms propres. Ce premier test était aussi faussé par un bug (« Paris » fusionné avec « Pâris ») et par 11 formules manquantes ; il a été refait plus tard.
+- **Les modèles E5 de Microsoft** ont été testés sur suggestion : nettement moins bons, avec deux fois plus de fuite orthographique.
+- **Qwen 4B** tient dans 2,66 Go de mémoire graphique en 4-bit et encode 17 000 entrées en 8 minutes sur une RTX 3050 Ti. Il a été retenu.
 
-### D6 — La consigne donnée au modèle : « le sens, pas l'orthographe »
+**Pas de Qwen 8B.** La question s'est posée plus tard. Passer de 0.6B à 4B n'avait fait gagner que 7 points de top 5, bien moins que la consigne. Le 8B ne tient pas dans 4 Go de mémoire graphique. Gain attendu faible, coût élevé : écarté, sans avoir été mesuré.
 
-- **Décision.** Chaque entrée est encodée avec la même consigne : représenter ce que le mot signifie et ce à quoi il est associé, en ignorant son orthographe et sa prononciation.
-- **Pourquoi.** Avec la consigne générique du plan initial, l'espace encodait autant la forme que le sens : `roi + femme − homme` répondait « royale, rosir, rosace ».
-- **Mesure.** Sur le petit modèle, cette seule consigne fait passer la réponse en #1 de 7 % à 28 %, et divise la fuite orthographique par deux (15,9 % → 7,5 %). C'est le levier le plus rentable de tout le projet : il a compté plus que la taille du modèle.
-- **Écarté.** Consigne du plan, aucune consigne, définition rédigée en français, moyenne de quatre formulations : tous entre 7 % et 12 % en #1.
+## 4. Le moteur et les premières règles
 
-### D7 — Pas de Qwen 8B
+Le moteur a été écrit en Rust pendant que les bancs tournaient, puisqu'il ne dépend pas du modèle. Il garde les vecteurs sur un octet par dimension, quantifie la formule sur 16 bits et calcule tous les produits scalaires en entiers, avec des instructions SIMD en WebAssembly. Mesuré dans le navigateur : 1 à 2 millisecondes pour classer les 17 000 entrées. Une recherche exacte suffit, aucun index approximatif n'est nécessaire.
 
-- **Décision.** On ne passe pas au modèle de 8 milliards de paramètres.
-- **Pourquoi.** Le gain attendu est faible et le coût élevé. Passer de 0.6B à 4B n'a fait gagner que 7 points de top 5 (49 % → 56 %), bien moins que la consigne ou les règles de classement. Le 8B ne tient pas dans 4 Go de VRAM : il faudrait plusieurs heures par passage en débordant sur le processeur, ou un GPU loué.
-- **Réserve.** Le gain du 8B n'a pas été mesuré, c'est une extrapolation. Comme le grand modèle ne sert qu'une fois (voir D15), l'option reste ouverte si un GPU plus gros devient disponible.
+### De 500 voisins interdits à 5 mots tabous
 
-### D8 — Pas de ConceptNet Numberbatch
+Avec le bon modèle, on a remesuré la zone interdite sur les formules intuitives.
 
-- **Décision.** Numberbatch est écarté sans être testé.
-- **Pourquoi.** C'est un espace construit à partir d'un graphe de connaissances rédigé à la main, pas un embedding appris sur du texte. Le projet est un projet de NLP dont le principe est précisément l'embedding ; s'appuyer sur un graphe de relations sortirait du sujet.
-
-### D9 — Post-traitement : centrage, PCA à 256 dimensions, quantification int8
-
-- **Décision.** On retire le vecteur moyen, on garde 256 composantes principales, on renormalise, puis on stocke un octet par dimension.
-- **Pourquoi.** Les vecteurs bruts sont tassés dans un cône : deux mots au hasard ont déjà un cosinus de 0,44, ce qui rend les sommes et différences peu discriminantes.
-- **Mesure.** Cosinus moyen entre deux mots au hasard : 0,44 → 0,00. La PCA conserve 80 % de la variance. Le cosinus entre un vecteur et sa version quantifiée est de 0,9999. Le pack pèse 3,8 Mo au lieu des 12 à 16 Mo prévus.
-- **Écarté.** Retirer en plus les premières composantes principales (« all-but-the-top ») : aucun gain mesuré.
-
-### D10 — Dictionnaire : 16 000 lemmes, des icônes choisies à la main, des entités durables
-
-- **Décision.** Environ 17 100 entrées : 16 000 lemmes courants (Lexique383 : noms, adjectifs, verbes à l'infinitif), 609 icônes ajoutées à la main (personnages, monuments, œuvres), et les articles Wikipédia restés dans le top mensuel des consultations pendant au moins 24 mois.
-- **Pourquoi.**
-  - Le plan visait 55 000 entrées. Les lemmes rares polluaient les résultats (« rosir », « roussâtre ») sans rien apporter au joueur.
-  - Les pages Wikipédia les plus consultées sont dominées par des célébrités du moment, et il y manquait Dark Vador, Pikachu, Shrek ou Mario. D'où la liste manuelle et le critère de durée.
-  - Les sous-titres de films laissent dans Lexique383 des mots anglais, espagnols et italiens (« black », « hombre », « water »), retirés par une liste d'exclusion.
-- **Écarté.** Un filtre statistique des mots étrangers par comparaison de fréquences : il supprimait trop de mots français légitimes (« four », « muscle », « ticket »).
-
-### D11 — Zone interdite : 5 mots tabous affichés, et non 500 voisins cachés
-
-- **Décision.** Sont refusés dans une formule : les mots de la même famille que la cible, et ses 5 plus proches voisins, affichés au joueur comme « mots tabous ».
-- **Pourquoi.** Le plan interdisait les 500 plus proches voisins. La mesure a montré que cela vide le jeu de tous les mots intuitifs.
-- **Mesure.** Interdire seulement 10 voisins bloque déjà 23 % des mots qu'un joueur utilise spontanément et rend la moitié des formules injouables ; à 50 voisins, plus aucune ne gagne.
-- **Bénéfice annexe.** Afficher les tabous supprime la frustration d'un refus invisible et donne un indice sur le voisinage de la cible.
-
-### D12 — Classement de la cible dans sa propre catégorie
-
-- **Décision.** Un nom propre (ou une expression) est classé parmi les noms propres ; un mot commun parmi les mots communs.
-- **Pourquoi.** Retour du premier joueur sur la version en ligne : 13 essais sur « Daft Punk », meilleur rang #80. La mesure a expliqué pourquoi : les noms propres forment un îlot à part.
-- **Mesure.**
-  - Cosinus moyen entre deux noms propres : 0,22. Entre deux mots communs : 0,00. Une somme de mots communs reste donc toujours plus proche d'autres mots communs.
-  - Sur 29 formules visant un nom propre, la cible en #1 passe de 7 % à 62 %, et le top 10 de 52 % à 97 %.
-- **Écarté.** Recentrer chaque catégorie sur sa propre moyenne : aucun effet (7 % en #1, comme avant).
-- **Limite.** C'est un contournement par la règle du jeu. L'écart existe toujours dans l'espace ; le fermer pour de bon est l'un des objectifs de D15.
-
-### D13 — Les quasi-synonymes des mots de la formule ne comptent pas
-
-- **Décision.** Un candidat dont le cosinus avec un seul mot de la formule dépasse 0,5 est exclu du classement.
-- **Pourquoi.** Deuxième retour du joueur : « il me ressort toujours les mêmes mots faciles ». `mer + grand + animal` répondait « océan, large, eau » : le quasi-synonyme d'un seul mot battait le mot qui correspond un peu à tous.
-- **Mesure** (58 formules, classement par catégorie) :
-
-| Règle | Réponse en #1 | Top 3 | Top 5 |
-|---|---|---|---|
-| Sans masquage | 52 % | 76 % | 81 % |
-| Synonymes masqués, seuil 0,5 | **81 %** | **91 %** | **93 %** |
-
-- **Écarté, après test.**
-  - *Correction du « hubness »* (pénaliser les mots proches de tout) : dégrade les résultats (top 5 : 81 % → 71 %).
-  - *Score multiplicatif (3CosMul)* : quasi sans effet (top 3 : 76 % → 79 %).
-- **Limite.** La cible elle-même est exemptée du masquage, ce qui l'avantage. Certaines cibles restent très dures : `mer + petit + rose` laisse « crevette » au-delà du rang 700.
-
-### D14 — Victoire, médailles, par et choix du mot du jour
-
-- **Décision.**
-  - Victoire quand la cible est dans le top 5 de sa catégorie. Bronze : top 5, argent : top 3, or : rang 1.
-  - Le par est le plus petit nombre de mots pour lequel au moins 8 % des formules plausibles gagnent.
-  - Seules les cibles « abordables » peuvent être mot du jour ; les autres restent en mode libre.
-- **Pourquoi.** Le premier mot du jour tiré (« crevette ») était l'une des cibles les plus dures : une mauvaise première impression.
-- **Constat à traiter.** Avec les règles D12 et D13, le par vaut 2 pour 1 479 cibles sur 1 484. Il ne différencie plus rien et devra être recalibré.
-
-### D15 — Notre propre modèle : une table statique distillée puis spécialisée
-
-- **Décision.** On construit un modèle d'embedding à nous, sous la forme d'une table qui associe un vecteur à chacune des 17 000 entrées, entraînée avec la règle du jeu comme objectif : la somme des vecteurs des mots d'une définition doit avoir le mot défini pour plus proche voisin.
-- **Vocabulaire exact.** Une table de vecteurs est un modèle d'embedding « statique », de même nature que word2vec. Comme elle part de vecteurs existants et non du hasard, le procédé est une *distillation* (le savoir d'un grand modèle est copié dans la table) suivie d'une *spécialisation* (la table est entraînée sur notre tâche). On ne peut donc pas dire que le modèle est créé de zéro ; on peut dire qu'il est distillé puis spécialisé avec un objectif conçu pour le jeu.
-- **Trois points de départ, testés tous les trois.**
-
-| Table de départ | Atout attendu | Faiblesse attendue |
+| Voisins interdits | Mots intuitifs devenus interdits | Formules encore jouables |
 |---|---|---|
-| Vecteurs de Qwen3-Embedding-4B | Connaît les noms propres et la pop culture | Reste d'orthographe, îlot des noms propres |
-| Wikipedia2Vec | Arithmétique native sur les mots communs, presque pas de fuite orthographique (3 %) | Noms propres mal placés, entrées manquantes |
-| Fusion des deux (vecteurs accolés puis réduits) | Les atouts des deux | À vérifier |
+| 0 | 1 % | 42 sur 43 |
+| 5 | 15 % | 27 |
+| 10 | 23 % | 22 |
+| 50 | 48 % | 7 |
 
-- **Pourquoi tester les trois.** Préparer les données d'entraînement est le seul coût important, et il est commun aux trois. Entraîner une table prend quelques minutes.
-- **Écarté.**
-  - *Fine-tuner les poids de Qwen lui-même* : trop lourd pour 4 Go de VRAM, et inutile puisque seul son résultat (la table) sert au jeu.
-  - *Entraîner un embedding de zéro comme moteur du jeu* : ce serait un word2vec de plus, au niveau de Wikipedia2Vec. Reste envisageable comme point de comparaison pour le rendu, sans décision à ce jour.
-- **Conséquence acceptée.** Le vocabulaire est fermé : ajouter un mot impose de repasser par le modèle de départ puis de réentraîner.
-- **Garde-fous décidés.** 10 % des entrées et toutes les formules du banc sont exclues de l'entraînement ; le verdict se rend sur ces données mises de côté et sur des formules nouvelles. Si aucune table ne bat nettement le pack actuel, on garde le pack actuel.
+Interdire seulement 10 voisins bloque déjà un quart des mots qu'un joueur utilise spontanément. La zone est devenue : la famille du mot cible, plus ses 5 plus proches voisins. Et ces 5 mots sont affichés, à la manière du jeu Taboo : « atteins REINE sans utiliser impératrice, dame… ». Un refus invisible frustre ; un interdit affiché devient un indice.
 
-### D16 — Retour au joueur : montrer ce que chaque mot apporte
+### Les dérivés des mots saisis
 
-- **Décision.** Après chaque essai, l'interface affiche la similarité de chaque mot de la formule avec la cible.
-- **Pourquoi.** Réponse au sentiment que « certains mots valent cent fois plus que d'autres » : le joueur voit lequel de ses mots ne sert à rien et peut le remplacer.
+`plombier + jeu + champignon` remplissait le podium de « plomber, plomberie ». Les mots de la même famille qu'un mot de la formule ont été exclus du classement, en plus des mots de la formule eux-mêmes.
 
----
+## 5. Le dictionnaire
 
-## Questions ouvertes
+Le cahier des charges visait 55 000 entrées. On est descendu à 17 000, pour trois raisons apparues en regardant les données.
 
-- **Wikipedia2Vec mérite-t-il mieux que son premier verdict ?** Il a été écarté avant la découverte du classement par catégorie (D12), et son premier test était faussé par un bug sur « Paris » et par 11 formules manquantes. Son banc d'essai avec les règles actuelles est en cours.
-- **Quelle source de définitions ?** Wiktionnaire pour les mots communs et première phrase de l'article Wikipédia pour les noms propres sont pressentis, sans validation.
-- **Faut-il lire une autre couche de Qwen, et effacer les directions d'orthographe et de « nom propre » ?** Trois examens internes du modèle ont été proposés (choix de la couche, effacement de l'orthographe par sonde linéaire, effacement de la direction « nom propre »). Ils amélioreraient le point de départ avant spécialisation. Non décidés.
-- **Recalibrer le par** (voir D14).
-- **Le banc de formules est écrit par une seule personne.** Il faut des formules venant de vrais joueurs pour juger honnêtement.
+- **Les lemmes rares polluent sans rien apporter.** « rosir », « roussâtre », « entresol » encombraient les résultats et l'autocomplétion. On a gardé 16 000 lemmes courants de Lexique383 (noms, adjectifs, verbes à l'infinitif).
+- **Les pages Wikipédia les plus consultées ne sont pas les choses que tout le monde connaît.** Le classement est dominé par des célébrités du moment, et il y manquait Dark Vador, Pikachu, Shrek ou Mario. Deux corrections : ne garder que les articles restés au moins 24 mois dans le top mensuel, et ajouter à la main une liste de 609 icônes (personnages, monuments, œuvres, marques).
+- **Lexique383 contient des mots étrangers** issus de sous-titres de films : « black », « hombre », « water » apparaissaient dans les résultats français. Un filtre statistique (comparer les fréquences entre langues) a été essayé et abandonné, parce qu'il supprimait des mots français légitimes comme « four », « muscle » ou « ticket ». Une liste d'exclusion explicite l'a remplacé.
 
-## État au 3 décembre
+Un incident au passage : l'API de consultations de Wikimedia limite strictement le débit. La première version du script s'est fait bloquer ; elle a été réécrite pour espacer les requêtes et respecter le délai demandé.
 
-- En ligne (https://joshsssn.github.io/More-or-Less/) : la première version, celle qui a reçu le retour négatif (classement dans tout le dictionnaire, sans masquage).
-- Prêt mais pas déployé : moteur et pack français avec D12, D13 et D14 ; interface avec D16.
-- Pas commencé : D15.
+## 6. Nuit du 2 au 3 décembre : le premier précalcul
+
+Les vecteurs des deux langues ont été calculés pendant la nuit par une chaîne détachée, reprenable en cas d'interruption. Résultat au matin : 17 102 entrées françaises et 17 242 anglaises, environ 1 500 cibles par langue, 3,8 Mo par pack au lieu des 12 à 16 Mo prévus. La recherche automatique de solutions sortait des formules parlantes : `loup + sauvage → sanglier`, `plage + montagne → dune`, `botte + cuir → soulier`.
+
+On a découvert plus tard que l'ordinateur était entré en veille pendant cette nuit, quelques minutes avant la fin du calcul (voir la section 11).
+
+## 7. Matin du 3 décembre : l'interface et la mise en ligne
+
+- **Nom.** « More or Less », avec « Plus ou moins. » comme signature. Écartés : Vecto (nom de travail, trop technique), Somme Toute (intraduisible), Cosinus, Motéquation.
+- **Interface.** Svelte et TypeScript, CSS écrit à la main, polices hébergées avec le site. La direction : papier quadrillé ivoire et encre, bleu pour `+`, vermillon pour `−`, un serif éditorial pour la cible, une police à chasse fixe pour l'équation. Un thème sombre « tableau noir ». Jouable au clavier (taper `+` ou `−` enchaîne le mot suivant) comme au téléphone.
+- **Côté NLP.** Une page « comment ça marche » explique le pipeline aux joueurs, et chaque résultat affiche le temps réel de classement dans le navigateur.
+- **Dépôt.** Licence « tous droits réservés » : le droit d'auteur protège le code, le nom et l'habillage, pas l'idée du jeu. Tests du moteur, build et déploiement automatiques à chaque envoi.
+
+Avant d'annoncer que ça marchait, le jeu a été piloté dans un vrai navigateur, en local puis sur l'adresse publique : chargement du pack, saisie d'une formule, calcul, sans erreur en console.
+
+## 8. Le premier retour de joueur, et ce qu'il a révélé
+
+Le premier vrai essai a été sévère : sur la cible « Daft Punk », 13 tentatives et un meilleur rang de #80 avec cinq mots pourtant bien choisis (masque, français, platine, électronique, frère). Verdict du joueur : le jeu marche mal.
+
+L'hypothèse a été vérifiée dans l'heure : les noms propres vivent sur un îlot à part.
+
+| | Cosinus moyen |
+|---|---|
+| Entre deux noms propres pris au hasard | 0,22 |
+| Entre deux mots communs | 0,00 |
+| Entre un nom propre et un mot commun | −0,02 |
+
+Une somme de mots communs reste donc toujours plus proche d'autres mots communs que d'un nom propre. La formule du joueur battait sans doute tous les autres artistes, mais des dizaines de mots ordinaires passaient devant.
+
+Deux remèdes ont été comparés sur 29 formules visant un nom propre.
+
+| Règle | Cible en #1 | Top 3 | Top 10 | Rang médian |
+|---|---|---|---|---|
+| Classement dans tout le dictionnaire | 7 % | 14 % | 52 % | #10 |
+| Recentrer chaque catégorie sur sa moyenne | 7 % | 17 % | 45 % | #12 |
+| **Classer la cible dans sa propre catégorie** | **62 %** | **90 %** | **97 %** | **#1** |
+
+Recentrer ne change rien. Classer un nom propre parmi les noms propres, et un mot commun parmi les mots communs, change tout. Les formules du joueur sur Daft Punk passent de #92 à #14, et `casque + robot + musique + français` de #46 à #6. Les cibles « mots communs » ne sont pas affectées.
+
+C'est un contournement par la règle du jeu : l'écart existe toujours dans l'espace. Le fermer pour de bon est l'un des buts du travail de la nuit suivante.
+
+## 9. Le deuxième retour : « toujours les mêmes mots faciles »
+
+Second reproche, tout aussi juste : certains mots semblent peser cent fois plus que d'autres, et le jeu ressort sans cesse les mêmes mots passe-partout, comme « mer » ou « océan ».
+
+Deux explications classiques ont d'abord été avancées, avec leur correction standard. Les deux ont été testées, et les deux ont échoué.
+
+| Correction testée (58 formules, classement par catégorie) | Cible en #1 | Top 3 | Top 5 |
+|---|---|---|---|
+| Aucune | 52 % | 76 % | 81 % |
+| Pénaliser les mots proches de tout (« hubness ») | 43 % | 66 % | 71 % |
+| Score multiplicatif (3CosMul) | 52 % | 79 % | 83 % |
+
+La pénalité de hubness dégrade les résultats ; le score multiplicatif ne change presque rien. Elles ont été abandonnées.
+
+Le vrai mécanisme était plus simple : dans `mer + grand + animal`, le quasi-synonyme d'un seul mot (« océan » pour « mer ») bat le mot qui correspond un peu aux trois (« baleine »). D'où une règle ciblée : un candidat trop proche d'un seul mot de la formule ne compte pas.
+
+| Seuil de masquage | Cible en #1 | Top 3 | Top 5 |
+|---|---|---|---|
+| Aucun | 52 % | 76 % | 81 % |
+| Cosinus > 0,6 | 69 % | 88 % | 91 % |
+| **Cosinus > 0,5** | **81 %** | **91 %** | **93 %** |
+| Cosinus > 0,4 | 90 % | 95 % | 95 % |
+
+Le seuil 0,5 a été retenu : à 0,4 on masque plus de 200 mots par formule et le podium devient arbitraire. Effet sur les exemples qui posaient problème : `poisson + rose` répond « saumon » en #1 au lieu de « fleur, tulipe, truite », `mer + voleur + bateau` répond « pirate, corsaire ». Tout n'est pas réglé : `mer + petit + rose` laisse « crevette » au-delà du rang 700.
+
+Pour répondre à l'impression que certains mots ne servent à rien, l'interface affiche maintenant, après chaque essai, ce que chaque mot de la formule apporte : sa similarité avec la cible. Le joueur voit lequel remplacer.
+
+Au passage, le seuil de victoire est passé du top 10 au top 5, avec trois médailles (top 5, top 3, rang 1), et seules les cibles abordables peuvent être tirées comme mot du jour : le tout premier, « crevette », était l'une des plus dures.
+
+## 10. Faut-il notre propre modèle ?
+
+Les retours ont ouvert une discussion de fond : au lieu de contourner les défauts de l'espace par des règles, peut-on avoir un embedding fait pour ce jeu ?
+
+**Ce qui a été écarté.**
+
+- *ConceptNet Numberbatch.* Un espace construit à partir d'un graphe de connaissances, qui correspond bien à la façon dont un joueur associe les idées. Refusé sans test : le projet porte sur l'embedding appris sur du texte, pas sur un graphe rédigé à la main.
+- *Fine-tuner les poids de Qwen.* Trop lourd pour 4 Go de mémoire graphique, et inutile puisque seul le résultat du modèle sert au jeu.
+- *Un modèle prêt à l'emploi.* Une recherche n'a trouvé aucun modèle d'embedding entraîné pour l'arithmétique de mots.
+
+**Le vocabulaire a dû être clarifié.** Une table qui associe un vecteur à chaque mot est un modèle d'embedding à part entière, dit statique : c'est ce qu'est word2vec. Si cette table part de vecteurs existants et non du hasard, le procédé est une *distillation* (le savoir d'un grand modèle est copié dans la table) suivie d'une *spécialisation* (la table est entraînée sur notre tâche). On ne peut donc pas dire qu'on a créé un modèle de zéro. On peut dire qu'on a distillé un grand modèle dans un modèle statique, puis qu'on l'a spécialisé avec un objectif conçu pour le jeu.
+
+**L'objectif d'entraînement est la règle du jeu elle-même** : la somme des vecteurs des mots d'une définition doit avoir le mot défini pour plus proche voisin. « Baleine : très grand mammifère marin » fournit l'exemple `grand + mammifère + marin → baleine`.
+
+**Wikipedia2Vec a été rejugé**, puisque son premier verdict datait d'avant le classement par catégorie. Avec les règles actuelles, sur les mêmes formules :
+
+| Table | Cible en #1 | Top 5 | Noms propres en #1 | Mots communs en #1 |
+|---|---|---|---|---|
+| Qwen 4B | 81 % | 93 % | 80 % | 82 % |
+| Wikipedia2Vec, meilleur réglage | 33 % | 56 % | 37 % | 29 % |
+
+Les règles l'aident (il part de 9 %), pas assez. Trois causes : il travaille sur les formes écrites et non sur les lemmes (« lit » y est surtout le verbe lire, d'où `lit + bébé → cadavre`), il lui manque 366 de nos entrées dont Dark Vador et la plupart des mots composés, et ses noms propres restent mal reliés à leurs descripteurs.
+
+**Ce qui a été décidé.**
+
+- Tester trois points de départ, parce que préparer les données est le seul coût important et qu'il est commun aux trois : les vecteurs de Qwen, ceux de Wikipedia2Vec, et la fusion des deux.
+- Avant cela, regarder dans Qwen lui-même : quelle couche lire, et peut-on effacer chirurgicalement l'orthographe et la direction « nom propre ».
+- Mettre de côté, avant tout entraînement, 10 % des entrées et toutes les cibles des formules de test.
+- Ne garder une table entraînée que si elle bat nettement le pack actuel sur ces données mises de côté et sur des formules nouvelles.
+- **Français uniquement.** Chaque étape doit être faite et jugée par langue, et le banc n'existe qu'en français. L'anglais a été retiré du jeu.
+
+## 11. Soir du 3 décembre : remise en ligne, et une veille qu'on n'avait pas vue
+
+Les règles validées (classement par catégorie, synonymes masqués, top 5, apport de chaque mot) ont été déployées en français uniquement, puis vérifiées sur l'adresse publique : les formules du premier joueur sur Daft Punk y donnent maintenant #12, #4 et #1.
+
+Un avertissement du joueur a évité un échec de la nuit : l'écran s'éteint et se verrouille tout seul. Vérification faite dans le journal système, l'ordinateur n'a pas de veille classique mais une « veille moderne », qui se déclenche dès que l'écran s'éteint, après 20 minutes. La nuit précédente, il y était entré à 21 h 36 et n'en était sorti qu'à 3 h 52. Désactiver la mise en veille ne suffisait pas. Pour la nuit, l'extinction de l'écran a été désactivée et un petit processus maintient le système éveillé ; les valeurs d'origine sont notées pour être rétablies à la fin.
+
+## 12. Nuit du 3 au 4 décembre
+
+*Section écrite au fil de la nuit.*

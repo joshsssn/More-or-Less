@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
-UA = {"User-Agent": "vecto-fetch/0.1"}
+UA = {"User-Agent": "more-or-less-fetch/0.1 (educational word game)"}
 CHUNK = 8 * 1024 * 1024
 
 
