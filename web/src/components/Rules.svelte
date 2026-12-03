@@ -7,7 +7,7 @@
 
 <Modal title={game.t.rulesTitle} {onclose}>
   <ol>
-    {#each game.t.rulesBody as [head, body], i (head)}
+    {#each game.t.rulesBody(game.winRank) as [head, body], i (head)}
       <li>
         <span class="n mono">{i + 1}</span>
         <div>
@@ -18,7 +18,7 @@
     {/each}
   </ol>
   <div class="medals mono">
-    <span data-m="bronze">#10</span>
+    <span data-m="bronze">#{game.winRank}</span>
     <span data-m="silver">#3</span>
     <span data-m="gold">#1</span>
   </div>

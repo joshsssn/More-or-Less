@@ -27,6 +27,10 @@ export interface TargetInfo {
   par: number;
   banned: number;
   zone_r: number;
+  /** True when the target is a name or an expression rather than a common word. */
+  entity: boolean;
+  /** Size of the target's category: the ranking happens among those entries. */
+  scope: number;
 }
 export interface Suggestion {
   id: number;
@@ -37,6 +41,10 @@ export interface Suggestion {
 export interface Attempt {
   terms: Term[];
   top: Hit[];
+  /** Closest entry of the other category, when it beats the whole podium. */
+  closest: Hit | null;
+  /** Cosine of each word of the formula with the target: which words pull their weight. */
+  pull: number[];
   rank: number;
   sim: number;
   x: number;
@@ -49,6 +57,7 @@ interface Evaluation {
   error?: string;
   bad_id?: number;
   top: Hit[];
+  closest?: Hit;
   target_rank: number;
   target_sim: number;
   win: boolean;
@@ -141,6 +150,10 @@ class Game {
   }
   get size(): number {
     return this.#pack?.info.n ?? 0;
+  }
+  /** Number of entries the target competes with (its own category). */
+  get scope(): number {
+    return this.target?.scope ?? this.size;
   }
   get winRank(): number {
     return this.#pack?.engine.winRank ?? 10;
@@ -392,6 +405,8 @@ class Game {
     return {
       terms: terms.map((t) => ({ ...t })),
       top: ev.top,
+      closest: ev.closest ?? null,
+      pull: terms.map((t) => (JSON.parse(engine.checkWord(t.id)) as { sim: number }).sim),
       rank: ev.target_rank,
       sim: ev.target_sim,
       x: ev.x,

@@ -8,11 +8,12 @@
 
   $effect(() => {
     dialog.showModal();
+    dialog.focus(); // keep the focus ring off the close button until the keyboard is used
   });
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dialog} class:wide {onclose} onclick={(e) => e.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} class:wide tabindex="-1" {onclose} onclick={(e) => e.target === dialog && dialog.close()}>
   <header>
     <h2>{title}</h2>
     <button aria-label={game.t.close} onclick={() => dialog.close()}>×</button>
@@ -31,6 +32,9 @@
     color: var(--ink);
     overflow: hidden;
     animation: in 0.28s var(--ease);
+  }
+  dialog:focus {
+    outline: none;
   }
   dialog.wide {
     width: min(94vw, 680px);

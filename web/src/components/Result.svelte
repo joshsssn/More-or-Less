@@ -18,7 +18,7 @@
     const to = Math.log(last.rank);
     if (shownFor !== game.pulse) {
       shownFor = game.pulse;
-      void rolled.set(Math.log(game.previous?.rank ?? game.size), { duration: 0 });
+      void rolled.set(Math.log(game.previous?.rank ?? game.scope), { duration: 0 });
     }
     void rolled.set(to);
   });
@@ -53,7 +53,7 @@
       ? [game.t.winGold, game.t.winGoldSub]
       : game.medal === 'silver'
         ? [game.t.winSilver, game.t.winSilverSub]
-        : [game.t.winBronze, game.t.winBronzeSub],
+        : [game.t.winBronze(game.winRank), game.t.winBronzeSub],
   );
   const parText = $derived.by(() => {
     const best = game.best;
@@ -76,7 +76,7 @@
         <span>≈</span> <strong>queen</strong>
       {/if}
     </p>
-    <p class="lede">{game.t.rulesBody[0][1]}</p>
+    <p class="lede">{game.t.rulesBody(game.winRank)[0][1]}</p>
   </section>
 {:else}
   {#if game.won}
@@ -126,12 +126,30 @@
         {/each}
       </ol>
 
+      <div class="pull" title={game.t.pullHelp}>
+        <span class="eyebrow">{game.t.pull}</span>
+        <ul>
+          {#each last.terms as term, i (term.id)}
+            {@const v = last.pull[i] ?? 0}
+            <li class:weak={v < 0.1} class:strong={v >= 0.3}>
+              <span class="pw mono">{term.sign === -1 ? '− ' : ''}{term.word}</span>
+              <span class="pbar"><span style:width="{Math.max(0, Math.min(1, v / 0.6)) * 100}%"></span></span>
+              <span class="pv mono">{v.toFixed(2)}</span>
+            </li>
+          {/each}
+        </ul>
+      </div>
+
+      {#if last.closest}
+        <p class="closest">{game.t.closest} <strong>{last.closest.word}</strong> <span class="mono">{last.closest.sim.toFixed(3)}</span></p>
+      {/if}
+
       <div class="targetline">
         <div>
           <span class="eyebrow">{game.t.targetLine}</span>
           <p class="rank mono">
             <strong>#{formatInt(rank, game.lang)}</strong>
-            <span>{game.t.rankOf(formatInt(game.size, game.lang))}</span>
+            <span>{game.t.rankOf(formatInt(game.scope, game.lang))}</span>
           </p>
         </div>
         <div class="side mono">
@@ -319,6 +337,66 @@
     color: var(--win);
   }
 
+  .pull {
+    margin-top: 0.9rem;
+    padding-top: 0.8rem;
+    border-top: 1px dashed var(--rule);
+  }
+  .pull ul {
+    margin: 0.4rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.35rem 1.1rem;
+  }
+  .pull li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 46px auto;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+  }
+  .pw {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pbar {
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 9%, transparent);
+    overflow: hidden;
+  }
+  .pbar span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--warm);
+  }
+  .pull li.strong .pbar span {
+    background: var(--win);
+  }
+  .pull li.weak .pw,
+  .pull li.weak .pv {
+    color: var(--ink-3);
+  }
+  .pv {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+  .closest {
+    margin-top: 0.6rem;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  .closest strong {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .closest span {
+    font-size: 0.75rem;
+  }
   .targetline {
     display: flex;
     justify-content: space-between;

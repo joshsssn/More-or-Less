@@ -8,7 +8,7 @@
   const medals = $derived([
     { key: 'gold', label: '#1', n: s.gold },
     { key: 'silver', label: '#3', n: s.silver },
-    { key: 'bronze', label: '#10', n: s.bronze },
+    { key: 'bronze', label: `#${game.winRank}`, n: s.bronze },
   ]);
   const most = $derived(Math.max(1, ...medals.map((m) => m.n)));
 </script>

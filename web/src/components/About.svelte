@@ -159,6 +159,40 @@
       {/if}
     </p>
 
+    <h3 class="section">{fr ? 'Ce que les premiers joueurs ont cassé' : 'What the first players broke'}</h3>
+    <p>
+      {#if fr}
+        La première version classait la cible parmi tout le dictionnaire, et elle était injouable
+        dès que la cible était un nom propre. La mesure a montré pourquoi : deux noms propres pris
+        au hasard ont une similarité de <b class="mono">0,22</b>, deux mots communs de
+        <b class="mono">0,00</b>. Les noms forment un îlot à part, qu’une somme de mots communs
+        n’atteint jamais. Depuis, une cible est classée parmi les entrées de sa catégorie.
+      {:else}
+        The first version ranked the target against the whole dictionary, and it was unplayable
+        whenever the target was a name. Measuring showed why: two random names have a similarity
+        of <b class="mono">0.22</b>, two common words <b class="mono">0.00</b>. Names form an
+        island of their own, which a sum of common words never reaches. A target is now ranked
+        among the entries of its own category.
+      {/if}
+    </p>
+    <p class="gap">
+      {#if fr}
+        Deuxième défaut : « mer + grand + animal » répondait « océan, large, eau ». Le quasi-synonyme
+        d’un seul mot battait le mot qui correspond un peu à tous. Les quasi-synonymes de ta formule
+        ne comptent donc plus. Sur 58 formules de test, la réponse attendue sort première dans
+        <b class="mono">81 %</b> des cas, contre <b class="mono">52 %</b> avant. Deux corrections
+        classiques, la pénalité de « hubness » et le score multiplicatif, ont été essayées et
+        écartées : elles n’amélioraient rien.
+      {:else}
+        Second flaw: “sea + big + animal” answered “ocean, large, water”. The near-synonym of a
+        single word beat the word that matches all of them a little. Near-synonyms of your formula
+        no longer count. On 58 test formulas, the expected answer now comes first
+        <b class="mono">81%</b> of the time, against <b class="mono">52%</b> before. Two textbook
+        fixes, hubness correction and multiplicative scoring, were tried and dropped: they
+        improved nothing.
+      {/if}
+    </p>
+
     <h3 class="section">{fr ? 'Pourquoi c’est utile ailleurs' : 'Why it matters elsewhere'}</h3>
     <p>
       {#if fr}
@@ -181,6 +215,9 @@
   }
   p {
     text-wrap: pretty;
+  }
+  .gap {
+    margin-top: 0.7rem;
   }
   .lede {
     font-family: var(--serif);

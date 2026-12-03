@@ -21,6 +21,11 @@ const fr = {
   tries: (n: number) => (n > 1 ? `${n} essais` : `${n} essai`),
   taboo: 'Mots tabous',
   tabooHelp: 'Trop proches de la cible : interdits dans la formule, comme les mots de sa famille.',
+  scopeNames: (n: string) => `Classée parmi les ${n} noms propres et expressions du dictionnaire`,
+  scopeWords: (n: string) => `Classée parmi les ${n} mots communs du dictionnaire`,
+  closest: 'Toutes catégories confondues, le plus proche est',
+  pull: 'Ce que chaque mot apporte',
+  pullHelp: 'Similarité de chacun de tes mots avec la cible. Un mot proche de zéro ne t’aide pas, remplace-le.',
   gaugeFar: 'loin',
   gaugeWin: 'gagné',
 
@@ -54,7 +59,7 @@ const fr = {
 
   winGold: 'En plein dans le mille',
   winSilver: 'Sur le podium',
-  winBronze: 'Dans le top 10',
+  winBronze: (n: number) => `Dans le top ${n}`,
   winGoldSub: 'La cible est le résultat exact de ta formule.',
   winSilverSub: 'Encore un rien et c’est le rang 1.',
   winBronzeSub: 'Gagné. Tu peux viser plus haut ou plus court.',
@@ -92,13 +97,14 @@ const fr = {
   retry: 'Réessayer',
 
   rulesTitle: 'Règles',
-  rulesBody: [
+  rulesBody: (n: number): [string, string][] => [
     ['Le but', 'Une cible est affichée. Écris une formule de mots, reliés par + et −, dont le résultat tombe sur elle.'],
     ['Le calcul', 'Chaque mot est un vecteur. La formule additionne et soustrait ces vecteurs, puis le jeu classe tout le dictionnaire selon sa proximité avec le résultat.'],
-    ['Gagner', 'La cible doit arriver dans les 10 premiers résultats. Top 10 : bronze. Top 3 : argent. Rang 1 : or.'],
+    ['Gagner', `La cible doit arriver dans les ${n} premiers résultats. Top ${n} : bronze. Top 3 : argent. Rang 1 : or.`],
+    ['Le classement', 'Un nom propre est classé parmi les noms propres, un mot commun parmi les mots communs : ils ne vivent pas dans la même région de l’espace.'],
     ['Faire court', 'Le par indique combien de mots suffisent. Moins tu en utilises, mieux c’est.'],
     ['Les interdits', 'Les mots tabous affichés sous la cible et les mots de sa famille sont refusés. Les mots de ta formule, eux, ne comptent jamais dans le classement.'],
-  ] as [string, string][],
+  ],
   rulesExample: 'Exemple',
 
   shareTitle: (lang: string, n: number | null) => `More or Less ${lang}${n ? ` nº ${n}` : ''}`,
@@ -127,6 +133,11 @@ const en: typeof fr = {
   tries: (n) => (n > 1 ? `${n} tries` : `${n} try`),
   taboo: 'Taboo words',
   tabooHelp: 'Too close to the target: not allowed in the formula, like words of its own family.',
+  scopeNames: (n) => `Ranked among the ${n} names and expressions of the dictionary`,
+  scopeWords: (n) => `Ranked among the ${n} common words of the dictionary`,
+  closest: 'Across all categories, the closest entry is',
+  pull: 'What each word brings',
+  pullHelp: 'Similarity of each of your words with the target. A word near zero is not helping: swap it.',
   gaugeFar: 'far',
   gaugeWin: 'win',
 
@@ -160,7 +171,7 @@ const en: typeof fr = {
 
   winGold: 'Dead centre',
   winSilver: 'On the podium',
-  winBronze: 'In the top 10',
+  winBronze: (n) => `In the top ${n}`,
   winGoldSub: 'The target is the exact result of your formula.',
   winSilverSub: 'A hair away from rank 1.',
   winBronzeSub: 'You win. Aim higher, or shorter.',
@@ -198,10 +209,11 @@ const en: typeof fr = {
   retry: 'Retry',
 
   rulesTitle: 'Rules',
-  rulesBody: [
+  rulesBody: (n) => [
     ['The goal', 'A target is shown. Write a formula of words, joined by + and −, whose result lands on it.'],
     ['The maths', 'Every word is a vector. The formula adds and subtracts those vectors, then the game ranks the whole dictionary by closeness to the result.'],
-    ['Winning', 'The target must reach the first 10 results. Top 10: bronze. Top 3: silver. Rank 1: gold.'],
+    ['Winning', `The target must reach the first ${n} results. Top ${n}: bronze. Top 3: silver. Rank 1: gold.`],
+    ['The ranking', 'A name is ranked among names, a common word among common words: they do not live in the same region of the space.'],
     ['Keep it short', 'Par tells you how many words are enough. The fewer you use, the better.'],
     ['Off limits', 'The taboo words shown under the target and the words of its family are refused. The words of your own formula never count in the ranking.'],
   ],

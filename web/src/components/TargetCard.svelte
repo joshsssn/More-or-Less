@@ -13,8 +13,8 @@
   const scale = $derived(Math.min(1, 11 / Math.max(game.target?.word.length ?? 1, 1)) ** 0.55);
 
   /** Rank on a log ruler: rank N at the far left, rank 1 at the far right. */
-  const pos = (rank: number) => (1 - Math.log(Math.max(rank, 1)) / Math.log(Math.max(game.size, 2))) * 100;
-  const ticks = $derived([10000, 1000, 100, 10, 1].filter((r) => r < game.size));
+  const pos = (rank: number) => (1 - Math.log(Math.max(rank, 1)) / Math.log(Math.max(game.scope, 2))) * 100;
+  const ticks = $derived([10000, 1000, 100, 10, 1].filter((r) => r < game.scope));
 </script>
 
 {#if game.target}
@@ -61,6 +61,10 @@
         {/each}
       </div>
     </div>
+
+    <p class="scope">
+      {(game.target.entity ? game.t.scopeNames : game.t.scopeWords)(formatInt(game.scope, game.lang))}
+    </p>
 
     {#if game.taboo.length}
       <div class="taboo" title={game.t.tabooHelp}>
@@ -234,6 +238,11 @@
     font-weight: 600;
   }
 
+  .scope {
+    margin-top: 0.15rem;
+    font-size: 0.75rem;
+    color: var(--ink-3);
+  }
   .taboo {
     display: flex;
     flex-wrap: wrap;
