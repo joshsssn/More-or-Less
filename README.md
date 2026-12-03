@@ -29,7 +29,8 @@ Nothing runs on a server and no model runs in the browser. Everything expensive 
 flowchart LR
     A[French dictionary<br/>17k words and names] --> B[Qwen3-Embedding-4B<br/>2,560-d vectors]
     B --> C[Mean-centring<br/>+ PCA to 256-d]
-    C --> D[int8 quantisation<br/>3.8 MB]
+    C --> S[Specialisation<br/>trained on clues]
+    S --> D[int8 quantisation<br/>3.8 MB]
     D --> E[Static files<br/>on GitHub Pages]
     E --> F[Rust engine in WebAssembly<br/>exact k-NN, in the browser]
 ```
@@ -40,6 +41,7 @@ flowchart LR
 | **Embedding** | Every entry goes through Qwen3-Embedding-4B (4-bit, fits in 4 GB of VRAM) with the same instruction: represent the meaning, ignore the spelling | Vector arithmetic only works if all vectors live in the same space |
 | **Isotropy** | Subtract the mean vector, keep 256 principal components, re-normalise | Raw LLM embeddings sit in a narrow cone: two random words have a cosine of 0.44. After this step it is 0.00, and sums and differences become meaningful |
 | **Quantisation** | One signed byte per dimension | 40× smaller than float32; the cosine between a vector and its quantised version is 0.9999 |
+| **Specialisation** | The 256-d table is trained so that sums of clue vectors land on their target (see below) | Rank-1 rate on independent formulas goes from 61% to 80% |
 | **Engine** | Rust compiled to WebAssembly with SIMD: integer dot products against all entries, then an exact ranking | Ranking 17,000 entries takes one to two milliseconds on a laptop, so no approximate index is needed |
 
 The in-game *How it works* panel explains the same pipeline to players.
@@ -80,7 +82,34 @@ The first public build was close to unplayable. Two measurements explained why, 
 
 The thresholds were tuned on formulas written by the author, so these figures are optimistic; they are a direction, not a guarantee.
 
-The scripts behind all these numbers are in [`pipeline/spike/`](pipeline/spike).
+## A model trained for the game
+
+The vectors the game ships are no longer Qwen's raw output. They are a model of their own: a static embedding table, one 256-d vector per dictionary entry, like word2vec. The table starts from Qwen's vectors (distillation) and is then trained with the rule of the game as its objective (specialisation): the sum of the vectors of a few clues must have the target as its nearest neighbour.
+
+```
+E = normalise(E0 · M + Δ)      E0: starting table · M: one shared 256×256 map · Δ: one small move per entry
+```
+
+**Looking inside Qwen first.** The final layer is the right one to read (rank-1 rate 81% on the tuning benchmark, against 19% at layer 20). A linear probe reads the first letter of a word from its vector 91% of the time; LEACE concept erasure brings the probe back to chance, yet the game barely changes. The name/common-word gap is not a single direction either: erasing it blinds the probe and leaves the rankings as they were.
+
+**Round 1: dictionary definitions.** 44,486 "definition words → headword" examples from the French Wiktionary and Wikipedia. Held-out definition retrieval doubled, but on player-style formulas the trained table was *worse* than the untrained one. A definition ("very large marine mammal") is not what a player types ("sea + big + animal").
+
+**Round 2: player-style clues.** For each of the 1,484 targets, a language model wrote the formulas and associations an ordinary player would think of ([`pipeline/data/player_clues.jsonl`](pipeline/data/player_clues.jsonl), brief in [`pipeline/data/BRIEF_clues.md`](pipeline/data/BRIEF_clues.md)). This is synthetic supervision and is reported as such. The training objective also applies the game's synonym-masking rule.
+
+**Verdict.** The judge is a set of 200 formulas written by a separate agent that saw no table and no result ([`pipeline/data/formulas_judge.json`](pipeline/data/formulas_judge.json)); its targets were excluded from training. The decision rule (replace the shipped pack only for a gain of 5 points or more) was committed before the judge was opened.
+
+| Table, under the game rules | Rank 1 | Top 3 | Top 5 |
+|---|---|---|---|
+| Previous pack (Qwen, untrained) | 61% | 75% | 79% |
+| **Qwen, specialised (shipped)** | **80%** | **88%** | **92%** |
+| Qwen + Wikipedia2Vec fusion, specialised | 74% | 86% | 90% |
+| Wikipedia2Vec, specialised | 39% | 56% | 63% |
+
+Formula by formula the specialised Qwen table beats the previous pack on 67, loses on 13 and ties on 120. With taboo words actually refused, a random 3-word formula built from the remaining natural clues of an unseen target wins 62% of the time, against 48% before.
+
+Caveats: the clues and the judge were both written by language models, not by players; the shipped table is retrained on every target with the validated settings, so its own held-out score cannot be measured; and the game may now be too easy on targets whose clues it was trained on.
+
+The tables are in [`models/`](models), the full account in [`docs/decision.md`](docs/decision.md) (in French), and the scripts behind all these numbers in [`pipeline/`](pipeline) and [`pipeline/spike/`](pipeline/spike).
 
 ## Repository layout
 
@@ -90,8 +119,14 @@ pipeline/      Offline Python pipeline that builds the game data
   01_build_vocab.py    dictionary: lemmas, curated icons, lasting Wikipedia entities
   02_embed.py          embeddings, checkpointed and resumable
   03_postprocess.py    isotropy, int8 pack, target reachability and par
+  04_build_definitions.py, 04b_player_clues.py    training examples (clues -> target)
+  05_train_table.py    specialise an embedding table with the rule of the game
+  06_verdict.py        compare tables on held-out data and independent formulas
   playtest.py          try formulas against a shipped pack
-  spike/               model and rule benchmarks
+  data/                player-style clues and the 200-formula judge
+  spike/               model, rule and probing experiments
+models/        Trained embedding tables and their scores
+docs/          decision.md: the full account of the project (French)
 web/           Svelte + TypeScript interface
   public/data/         the shipped packs (vectors.bin.gz, vocab.json.gz)
 .github/       CI: engine tests, build, deployment to GitHub Pages
@@ -126,6 +161,7 @@ python 03_postprocess.py --lang fr  # writes web/public/data/fr
 
 ## Credits
 
+- Definitions used as training data: French Wiktionary and Wikipedia, CC BY-SA 4.0.
 - Embeddings: [Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B), Apache 2.0.
 - French lemmas and frequencies: [Lexique 3.83](http://www.lexique.org/), CC BY-SA 4.0.
 - Word frequencies: [wordfreq](https://github.com/rspeer/wordfreq).

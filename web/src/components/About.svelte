@@ -193,6 +193,57 @@
       {/if}
     </p>
 
+    <h3 class="section">{fr ? 'Un modèle entraîné pour ce jeu' : 'A model trained for this game'}</h3>
+    <p>
+      {#if fr}
+        Les vecteurs que tu utilises ne sortent plus directement de Qwen. Ils forment un modèle à
+        part entière, une table d’un vecteur par mot, comme word2vec. Cette table part des vecteurs
+        de Qwen (distillation), puis elle est entraînée avec la règle du jeu comme objectif
+        (spécialisation) : la somme des vecteurs de quelques indices doit avoir la cible pour plus
+        proche voisin.
+      {:else}
+        The vectors you play with no longer come straight out of Qwen. They form a model of their
+        own, a table with one vector per word, like word2vec. The table starts from Qwen’s vectors
+        (distillation), then it is trained with the rule of the game as its objective
+        (specialisation): the sum of the vectors of a few clues must have the target as nearest
+        neighbour.
+      {/if}
+    </p>
+    <p class="gap">
+      {#if fr}
+        Un premier entraînement sur des définitions de dictionnaire a échoué : il rendait l’espace
+        meilleur sur le papier et le jeu moins bon. Une définition (« mammifère marin de grande
+        taille ») n’est pas ce qu’écrit un joueur (« mer + grand + animal »). Le second
+        entraînement ajoute, pour chaque cible, des indices rédigés à la manière d’un joueur par un
+        modèle de langue. Sur 200 formules écrites à part, dont les cibles n’ont jamais servi à
+        l’entraînement, la bonne réponse sort première dans <b class="mono">80 %</b> des cas contre
+        <b class="mono">61 %</b> avant, et dans les cinq premières dans <b class="mono">92 %</b>
+        contre <b class="mono">79 %</b>.
+      {:else}
+        A first training run on dictionary definitions failed: it made the space better on paper
+        and the game worse. A definition (“very large marine mammal”) is not what a player types
+        (“sea + big + animal”). The second run adds, for every target, clues written the way a
+        player would by a language model. On 200 formulas written separately, whose targets never
+        took part in training, the right answer comes first <b class="mono">80%</b> of the time,
+        against <b class="mono">61%</b> before, and in the top five <b class="mono">92%</b> of
+        the time against <b class="mono">79%</b>.
+      {/if}
+    </p>
+    <p class="gap">
+      {#if fr}
+        On a aussi regardé à l’intérieur de Qwen. Une sonde linéaire devine la première lettre
+        d’un mot à partir de son vecteur dans <b class="mono">91 %</b> des cas : l’orthographe y est
+        bien inscrite. On peut l’effacer au scalpel, la sonde retombe alors au hasard, mais le jeu
+        n’en est presque pas changé. Savoir lire une information dans un espace ne veut pas dire
+        qu’elle y pèse.
+      {:else}
+        We also looked inside Qwen. A linear probe guesses the first letter of a word from its
+        vector <b class="mono">91%</b> of the time: spelling is written in there. It can be erased
+        surgically, after which the probe is back to chance, yet the game barely changes. Being
+        able to read a piece of information in a space does not mean it carries weight there.
+      {/if}
+    </p>
+
     <h3 class="section">{fr ? 'Pourquoi c’est utile ailleurs' : 'Why it matters elsewhere'}</h3>
     <p>
       {#if fr}
