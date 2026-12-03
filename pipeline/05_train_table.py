@@ -107,6 +107,7 @@ def main():
     ap.add_argument("--negatives", default="category", choices=["category", "all"],
                     help="wrong answers come from the target's category (the game rule) or from everything")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--examples", default="examples_fr.json", help="training examples file in cache/defs")
     ap.add_argument("--patience", type=int, default=6)
     ap.add_argument("--mask-sim", type=float, default=2.0,
                     help="during training, ignore wrong answers this close to a clue, as the game does (2 = off)")
@@ -117,9 +118,17 @@ def main():
     rng = np.random.default_rng(a.seed)
 
     vocab = json.loads((CACHE / "vocab_fr.json").read_text(encoding="utf-8"))
-    examples = json.loads((CACHE / "defs" / "examples_fr.json").read_text(encoding="utf-8"))["examples"]
-    split, bench = load_split(vocab, examples)
-    sets = {k: [e for e in examples if split.get(e["t"]) == k] for k in ("train", "val", "test")}
+    # the split is always derived from the first example file, so that the held-out entries stay
+    # the same whatever extra data a later round adds
+    base = json.loads((CACHE / "defs" / "examples_fr.json").read_text(encoding="utf-8"))["examples"]
+    split, bench = load_split(vocab, base)
+    examples = json.loads((CACHE / "defs" / a.examples).read_text(encoding="utf-8"))["examples"]
+    for e in examples:  # entries only the new data covers join the training set
+        if e["t"] not in split and e["t"] not in bench:
+            split[e["t"]] = "train"
+    sets = {"train": [e for e in examples if split.get(e["t"]) == "train"],
+            "val": [e for e in base if split.get(e["t"]) == "val"],
+            "test": [e for e in base if split.get(e["t"]) == "test"]}
     N = len(vocab)
     is_ent = torch.tensor([w["kind"] == "ent" for w in vocab], device=DEV)
     E0 = torch.tensor(np.load(a.start).astype(np.float32), device=DEV)

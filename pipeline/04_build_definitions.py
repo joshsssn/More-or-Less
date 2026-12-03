@@ -65,7 +65,7 @@ def clean_wikitext(s: str) -> str:
 
 def wiktionary(wanted):
     """Definitions of the wanted titles, from the French sections of the dump."""
-    cache = DEFS / "wiktionary_fr.json"
+    cache = DEFS / "wiktionary_fr_v2.json"
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))
     out, title, keep, buf = {}, None, False, []
@@ -88,9 +88,10 @@ def wiktionary(wanted):
             elif keep:
                 buf.append(line)
                 if "</text>" in line:
-                    senses = french_senses("".join(buf))
-                    if senses:
-                        out[title] = senses
+                    page = "".join(buf)
+                    senses, related = french_senses(page), french_related(page)
+                    if senses or related:
+                        out[title] = {"senses": senses, "related": related}
                     keep = False
     cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     return out
@@ -114,9 +115,33 @@ def french_senses(text: str):
     return senses
 
 
-def wikipedia(titles):
+RELATED = ("synonymes", "quasi-synonymes", "hyperonymes", "hyponymes", "holonymes", "méronymes",
+           "vocabulaire", "apparentés")
+
+
+def french_related(text: str):
+    """Words the dictionary lists as related in meaning: synonyms, broader and narrower terms,
+    and the "related vocabulary" section. They are associations a player could think of."""
+    m = re.search(r"==\s*\{\{langue\|fr\}\}\s*==(.*?)(?===\s*\{\{langue\||\Z)", text, flags=re.S)
+    if not m:
+        return []
+    out, on = [], False
+    for line in m.group(1).splitlines():
+        if line.startswith("=="):
+            on = any(f"S|{r}" in line for r in RELATED)
+        elif on and line.startswith("*"):
+            w = clean_wikitext(html.unescape(line.lstrip("* :")))
+            w = re.sub(r"\(.*?\)", " ", w).strip(" ,;.")
+            if 1 < len(w) < 40 and w not in out:
+                out.append(w)
+                if len(out) >= 30:
+                    break
+    return out
+
+
+def wikipedia(titles, cache_name="wikipedia_fr.json"):
     """First sentences of the French Wikipedia article of each title."""
-    cache = DEFS / "wikipedia_fr.json"
+    cache = DEFS / cache_name
     out = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
     todo = [t for t in titles if t not in out]
     for i in range(0, len(todo), 20):
@@ -144,7 +169,7 @@ def wikipedia(titles):
                 final = alias.get(final, final)
             out[t] = by_title.get(final, "")
         cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-        print(f"wikipedia {min(i + 20, len(todo))}/{len(todo)} articles", flush=True)
+        print(f"wikipedia ({cache_name}) {min(i + 20, len(todo))}/{len(todo)} articles", flush=True)
         time.sleep(1.0)
     return out
 
@@ -175,6 +200,12 @@ def main():
     print(f"wiktionary: {len(wikt)}/{len(lex_titles)} common words have a definition", flush=True)
     wiki = wikipedia(ent_titles)
     print(f"wikipedia: {sum(bool(v) for v in wiki.values())}/{len(ent_titles)} names have an introduction", flush=True)
+    # encyclopaedia articles describe common nouns in the words a player would use
+    nouns = [w["w"] for w in vocab if w["kind"] == "lex" and w["pos"] == "NOM"]
+    wiki_nouns = wikipedia([n.capitalize() for n in nouns], "wikipedia_nouns_fr.json")
+    def usable(text):
+        return bool(text) and not re.search(r"homonymie|peut désigner|peut faire référence|peut signifier|plusieurs sens", text[:300])
+    print(f"wikipedia: {sum(usable(v) for v in wiki_nouns.values())}/{len(nouns)} common nouns have a usable article", flush=True)
 
     boiler = {fold(b) for b in BOILERPLATE}
 
@@ -202,10 +233,19 @@ def main():
     examples = []
     for i, w in enumerate(vocab):
         if w["kind"] == "lex":
-            for sense in wikt.get(w["w"], []):
+            page = wikt.get(w["w"], {"senses": [], "related": []})
+            for sense in page["senses"]:
                 c = clues_of(sense, i)
                 if len(c) >= 2:
                     examples.append({"t": i, "clues": c[:12], "src": "wiktionary"})
+            c = clues_of(" . ".join(page["related"]), i)
+            if len(c) >= 2:
+                examples.append({"t": i, "clues": c[:16], "src": "related"})
+            intro = wiki_nouns.get(w["w"].capitalize(), "") if w["pos"] == "NOM" else ""
+            if usable(intro):
+                c = clues_of(intro, i)
+                if len(c) >= 3:
+                    examples.append({"t": i, "clues": c[:16], "src": "wikipedia-noun"})
         else:
             intro = wiki.get(w["w"], "")
             c = clues_of(intro, i) if intro else []
@@ -224,6 +264,7 @@ def main():
     n_lex = sum(w["kind"] == "lex" for w in vocab)
     report = {
         "examples": len(examples),
+        "by_source": dict(Counter(e["src"] for e in examples)),
         "entries_covered": len(covered),
         "common_words_covered": f"{kinds['lex']}/{n_lex}",
         "names_covered": f"{kinds['ent']}/{len(vocab) - n_lex}",
@@ -231,13 +272,14 @@ def main():
         "dropped_as_too_common": [names[c] for c in sorted(too_common, key=lambda c: -df[c])],
         "without_example": [names[i] for i in range(len(vocab)) if i not in covered][:400],
     }
-    (DEFS / "examples_fr.json").write_text(json.dumps({"examples": examples, "report": report}, ensure_ascii=False),
+    (DEFS / "examples_fr_v2.json").write_text(json.dumps({"examples": examples, "report": report}, ensure_ascii=False),
                                            encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "without_example"}, ensure_ascii=False, indent=1))
     print("\nsamples:")
     import random
-    for e in random.Random(1).sample(examples, 25):
-        print(f"   {' + '.join(names[c] for c in e['clues'][:8]):80s} -> {names[e['t']]}")
+    for src in sorted(set(e["src"] for e in examples)):
+        for e in random.Random(1).sample([e for e in examples if e["src"] == src], 8):
+            print(f"   [{src:14s}] {' + '.join(names[c] for c in e['clues'][:8]):80s} -> {names[e['t']]}")
     print("DEFINITIONS DONE", flush=True)
 
 

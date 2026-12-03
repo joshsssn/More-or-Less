@@ -98,7 +98,7 @@ def main():
     ap.add_argument("--nouns", type=int, default=900, help="common nouns kept as target candidates")
     ap.add_argument("--table", default=None,
                     help="ready-made N x dim table (e.g. a trained one): skips centring and PCA")
-    ap.add_argument("--par-gold", type=float, default=0.10,
+    ap.add_argument("--par-gold", type=float, default=0.17,
                     help="par = fewest words for which this share of plausible formulas reaches rank 1")
     ap.add_argument("--daily-density", type=float, default=0.3,
                     help="share of plausible 3-word formulas that must win for a target to be a daily")
@@ -209,7 +209,7 @@ def main():
             density[k] = float((r <= a.win_rank).float().mean())
             gold[k] = float((r == 1).float().mean())
         # par: how many words it takes before hitting rank 1 stops being a fluke
-        par = next((k for k in (2, 3, 4) if gold[k] >= a.par_gold), 5)
+        par = next((k for k in (2, 3) if gold[k] >= a.par_gold), 4)
         reachable = min(best.values()) <= 3 and density[4] >= 0.01
         if reachable:
             # a daily target must be forgiving: plenty of plausible formulas win, and it reads well
