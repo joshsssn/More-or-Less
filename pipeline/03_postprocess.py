@@ -65,13 +65,22 @@ def isotropy(m, n=20000, seed=0):
     return float(np.mean(np.sum(m[idx[:, 0]].astype(np.float32) * m[idx[:, 1]].astype(np.float32), axis=1)))
 
 
-def ranks(W, R, t, ops):
-    """Rank of target `t` for each query row of R; operands are excluded from the ranking."""
+def ranks(W, R, t, ops, outside, mask_sim):
+    """Rank of target `t` for each query row of R, under the rules of the game engine:
+
+    - the target only competes with entries of its own category (`outside` masks the other one);
+    - operands never count, and neither do their near-synonyms (cosine above `mask_sim` with a
+      single operand), otherwise "sea + big + animal" answers "ocean, large" instead of "whale".
+    """
     out = []
-    for s in range(0, len(R), 4096):
-        r = torch.nn.functional.normalize(R[s:s + 4096], dim=1)
-        o = ops[s:s + 4096]
-        sims = r @ W.T
+    for s in range(0, len(R), 1024):
+        r = torch.nn.functional.normalize(R[s:s + 1024], dim=1)
+        o = ops[s:s + 1024]
+        sims = (r @ W.T).masked_fill(outside, -9.0)
+        for k in range(o.shape[1]):
+            near = (W[o[:, k]] @ W.T) > mask_sim
+            near[:, t] = False
+            sims = sims.masked_fill(near, -9.0)
         st = sims[:, t:t + 1]
         out.append((sims > st).sum(1) - (sims.gather(1, o) > st).sum(1) + 1)
     return torch.cat(out)
@@ -82,7 +91,9 @@ def main():
     ap.add_argument("--lang", required=True, choices=["fr", "en"])
     ap.add_argument("--dim", type=int, default=256)
     ap.add_argument("--ban-k", type=int, default=5, help="number of taboo words around each target")
-    ap.add_argument("--win-rank", type=int, default=10)
+    ap.add_argument("--win-rank", type=int, default=5)
+    ap.add_argument("--mask-sim", type=float, default=0.5,
+                    help="results this close to a single operand are its near-synonyms and do not count")
     ap.add_argument("--pool", type=int, default=8000, help="operands a player plausibly thinks of")
     ap.add_argument("--nouns", type=int, default=900, help="common nouns kept as target candidates")
     ap.add_argument("--daily-density", type=float, default=0.3,
@@ -138,6 +149,16 @@ def main():
     log(f"[{a.lang}] most concrete nouns: {', '.join(names[i] for i in nouns[:25])}")
 
     # 4. reachability and par ----------------------------------------------------------------
+    # Names and expressions form a cluster of their own (two random names have a cosine around
+    # 0.2, two random words around 0): a target is ranked among the entries of its own category.
+    is_ent = torch.tensor([w["kind"] == "ent" for w in vocab], device=DEV)
+    report["entities"] = int(is_ent.sum())
+    ent_np, x_t = is_ent.cpu().numpy(), deq
+    report["mean_cosine_names"] = isotropy(x_t[ent_np], seed=1)
+    report["mean_cosine_words"] = isotropy(x_t[~ent_np], seed=2)
+    log(f"[{a.lang}] {report['entities']} names and expressions · mean cosine name-name "
+        f"{report['mean_cosine_names']:.3f}, word-word {report['mean_cosine_words']:.3f}")
+
     pool = torch.zeros(N, dtype=torch.bool, device=DEV)
     pool[:min(a.pool, N)] = True
     pool[curated] = True
@@ -145,6 +166,7 @@ def main():
     stats = {"par": {}, "dropped": 0}
     for n_done, t in enumerate(candidates, 1):
         sims = W[t] @ W.T
+        outside = is_ent != is_ent[t]
         family = torch.zeros(N, dtype=torch.bool, device=DEV)
         # cheap prefilter: only words sharing a 4-letter chunk or close in spelling can be family
         family[[j for j in range(N) if morph_related(folded[j], folded[t])]] = True
@@ -161,7 +183,7 @@ def main():
         best, example = {}, None
         for k, lim in ((2, 40), (3, 24), (4, 14)):
             ops = torch.tensor(list(itertools.combinations(near[:lim], k)), device=DEV)
-            r = ranks(W, W[ops].sum(1), t, ops)
+            r = ranks(W, W[ops].sum(1), t, ops, outside, a.mask_sim)
             best[k] = int(r.min())
             if example is None and best[k] <= 3:
                 # among strong solutions prefer the one built from the most common words
@@ -171,7 +193,7 @@ def main():
         density = {}
         for k in (2, 3, 4):
             ops = torch.tensor([rng.sample(wide, k) for _ in range(1500)], device=DEV)
-            density[k] = float((ranks(W, W[ops].sum(1), t, ops) <= a.win_rank).float().mean())
+            density[k] = float((ranks(W, W[ops].sum(1), t, ops, outside, a.mask_sim) <= a.win_rank).float().mean())
         par = next((k for k in (2, 3, 4) if density[k] >= 0.08), 5)
         reachable = min(best.values()) <= 3 and density[4] >= 0.01
         if reachable:
@@ -207,8 +229,10 @@ def main():
     out = DATA / a.lang
     out.mkdir(parents=True, exist_ok=True)
     vec_bytes = q.tobytes()
-    config = {"ban_k": a.ban_k, "ban_tau": 1.0, "win_rank": a.win_rank, "min_terms": 2, "max_terms": 6}
+    config = {"ban_k": a.ban_k, "ban_tau": 1.0, "win_rank": a.win_rank, "min_terms": 2, "max_terms": 6,
+              "mask_sim": a.mask_sim}
     vocab_json = json.dumps({"lang": a.lang, "dim": a.dim, "n": N, "words": names, "targets": targets,
+                             "entities": [i for i, w in enumerate(vocab) if w["kind"] == "ent"],
                              "config": config}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     build = hashlib.sha256(vec_bytes + vocab_json).hexdigest()[:12]
     for name, payload in (("vectors.bin.gz", vec_bytes), ("vocab.json.gz", vocab_json)):

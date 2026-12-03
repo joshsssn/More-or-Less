@@ -1,0 +1,10 @@
+# Install a CUDA build of PyTorch first: https://pytorch.org/get-started/locally/
+torch
+transformers>=4.51
+accelerate
+bitsandbytes
+scikit-learn
+numpy
+wordfreq
+nltk
+requests

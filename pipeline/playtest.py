@@ -20,6 +20,9 @@ W /= np.linalg.norm(W, axis=1, keepdims=True)
 folded = [fold(n) for n in names]
 index = {f: i for i, f in enumerate(folded)}
 t = index[fold(target)]
+is_ent = np.zeros(len(names), dtype=bool)
+is_ent[vocab.get("entities", [])] = True
+outside = is_ent != is_ent[t]
 sims_t = W @ W[t]
 family = np.array([morph_related(f, folded[t]) for f in folded])
 order = np.argsort(-np.where(family, -9, sims_t))
@@ -57,6 +60,11 @@ for f in formulas:
         if j != t and any(morph_related(folded[j], folded[i]) for _, i in ops):
             hide[j] = True
     s_all[hide] = -9
+    for _, i in ops:  # near-synonyms of a single operand do not count either
+        near = (W @ W[i]) > vocab["config"].get("mask_sim", 0.5)
+        near[t] = False
+        s_all[near] = -9
+    s_all[outside] = -9  # the target is ranked among the entries of its own category
     rank = int((s_all > s_all[t]).sum()) + 1
     top = [names[j] for j in np.argsort(-s_all)[:6]]
     print(f"  {f:38s} -> #{rank:<5d} | {', '.join(top)}")
