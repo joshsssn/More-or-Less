@@ -1,4 +1,4 @@
-# Runs the whole offline precompute, French then English, without needing a network connection.
+# Runs the whole offline precompute (embeddings, then pack) without needing a network connection.
 # Safe to start at any time: embeddings are checkpointed, so every step resumes where it stopped.
 #
 #   powershell -ExecutionPolicy Bypass -File pipeline\run_all.ps1
@@ -22,7 +22,7 @@ while (Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object 
     Start-Sleep -Seconds 20
 }
 
-foreach ($lang in @("fr", "en")) {
+foreach ($lang in @("fr")) {
     if (-not (Test-Path (Join-Path $PSScriptRoot "cache\vocab_$lang.json"))) { Say "[$lang] no vocabulary, skipped"; continue }
     foreach ($step in @("02_embed.py", "03_postprocess.py")) {
         Say "[$lang] starting $step"
