@@ -82,7 +82,10 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     fresh, s1 = prep(FRESH)
     bench, s2 = prep(BENCH)
-    print(f"FRESH {len(fresh)} formulas ({s1} unusable) · BENCH {len(bench)} ({s2} unusable) · TEST {len(TEST)} held-out definitions")
+    jp = ROOT / "data" / "formulas_judge.json"
+    judge, s3 = prep([tuple(p) for p in json.loads(jp.read_text(encoding="utf-8"))]) if jp.exists() else ([], 0)
+    print(f"JUDGE {len(judge)} formulas ({s3} unusable) · FRESH {len(fresh)} ({s1} unusable) · BENCH {len(bench)} ({s2} unusable) "
+          f"· TEST {len(TEST)} held-out definitions")
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     ent_t = torch.tensor(is_ent, device=dev)
     rows = {}
@@ -93,7 +96,14 @@ if __name__ == "__main__":
         fr_whole = formulas(W, fresh, 9.0, scoped=False)
         test = train.retrieval(torch.tensor(W, device=dev), TEST, ent_t)
         ent_f = np.array([is_ent[t] for _, t in fresh])
+        ju = formulas(W, judge, 0.5) if judge else np.array([1])
+        ju_nomask = formulas(W, judge, 9.0) if judge else np.array([1])
+        ju_whole = formulas(W, judge, 9.0, scoped=False) if judge else np.array([1])
         rows[name] = {
+            "judge_top1": float(np.mean(ju == 1)), "judge_top3": float(np.mean(ju <= 3)), "judge_top5": float(np.mean(ju <= 5)),
+            "judge_logrank": float(np.mean(np.log(ju))), "judge_nomask_top1": float(np.mean(ju_nomask == 1)),
+            "judge_nomask_top5": float(np.mean(ju_nomask <= 5)), "judge_whole_top1": float(np.mean(ju_whole == 1)),
+            "judge_whole_top5": float(np.mean(ju_whole <= 5)), "judge_ranks": ju.tolist(),
             "fresh_top1": float(np.mean(fr == 1)), "fresh_top5": float(np.mean(fr <= 5)), "fresh_logrank": float(np.mean(np.log(fr))),
             "fresh_names_top1": float(np.mean(fr[ent_f] == 1)), "fresh_words_top1": float(np.mean(fr[~ent_f] == 1)),
             "fresh_nomask_top1": float(np.mean(fr_nomask == 1)), "fresh_nomask_top5": float(np.mean(fr_nomask <= 5)),
@@ -104,7 +114,8 @@ if __name__ == "__main__":
             "fresh_ranks": fr.tolist(),
         }
         r = rows[name]
-        print(f"{name:26s} | FRESH #1 {100 * r['fresh_top1']:3.0f}% top5 {100 * r['fresh_top5']:3.0f}% (names {100 * r['fresh_names_top1']:3.0f}% words "
+        print(f"{name:26s} | JUDGE #1 {100 * r['judge_top1']:3.0f}% top3 {100 * r['judge_top3']:3.0f}% top5 {100 * r['judge_top5']:3.0f}% "
+              f"(no rules {100 * r['judge_whole_top1']:3.0f}%/{100 * r['judge_whole_top5']:3.0f}%) | FRESH #1 {100 * r['fresh_top1']:3.0f}% top5 {100 * r['fresh_top5']:3.0f}% (names {100 * r['fresh_names_top1']:3.0f}% words "
               f"{100 * r['fresh_words_top1']:3.0f}%) | TEST #1 {100 * r['test_top1']:4.1f}% top5 {100 * r['test_top5']:4.1f}% med #{r['test_median']:.0f} "
               f"| BENCH #1 {100 * r['bench_top1']:3.0f}% top5 {100 * r['bench_top5']:3.0f}% | whole dict. FRESH #1 {100 * r['fresh_whole_top1']:3.0f}% "
               f"| leak {r['spelling_leak']:4.1f}% | cos names {r['cos_names']:.2f}", flush=True)

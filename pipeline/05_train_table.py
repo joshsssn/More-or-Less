@@ -42,7 +42,11 @@ DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def load_split(vocab, examples, seed=0):
-    """Assign every covered target entry to train / val / test; benchmark targets to none."""
+    """Assign every covered target entry to train / val / test; benchmark targets to none.
+
+    The permutation only depends on the first two formula sets, so that adding a later judge
+    (data/formulas_judge.json) removes its targets without reshuffling anything: an entry that was
+    held out in the first round stays held out."""
     index = {fold(w["w"]): i for i, w in enumerate(vocab)}
     bench = {index[fold(t)] for _, t in BENCH + FRESH if fold(t) in index}
     covered = sorted({e["t"] for e in examples} - bench)
@@ -52,6 +56,13 @@ def load_split(vocab, examples, seed=0):
     split = {}
     for rank, j in enumerate(perm):
         split[covered[j]] = "val" if rank < n_val else "test" if rank < n_val + n_test else "train"
+    judge_path = ROOT / "data" / "formulas_judge.json"
+    if judge_path.exists():
+        for _, t in json.loads(judge_path.read_text(encoding="utf-8")):
+            j = index.get(fold(t))
+            if j is not None:
+                split.pop(j, None)
+                bench.add(j)
     return split, bench
 
 
@@ -108,6 +119,7 @@ def main():
                     help="wrong answers come from the target's category (the game rule) or from everything")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--examples", default="examples_fr.json", help="training examples file in cache/defs")
+    ap.add_argument("--player-weight", type=int, default=1, help="how many times player-style examples are repeated")
     ap.add_argument("--patience", type=int, default=6)
     ap.add_argument("--mask-sim", type=float, default=2.0,
                     help="during training, ignore wrong answers this close to a clue, as the game does (2 = off)")
@@ -126,9 +138,13 @@ def main():
     for e in examples:  # entries only the new data covers join the training set
         if e["t"] not in split and e["t"] not in bench:
             split[e["t"]] = "train"
+    is_player = lambda e: e.get("src", "").startswith("player")  # noqa: E731
     sets = {"train": [e for e in examples if split.get(e["t"]) == "train"],
             "val": [e for e in base if split.get(e["t"]) == "val"],
             "test": [e for e in base if split.get(e["t"]) == "test"]}
+    # player-style formulas of held-out targets: the validation set closest to the real game
+    player_val = [e for e in examples if e.get("src") == "player" and split.get(e["t"]) == "val"]
+    sets["train"] += [e for e in sets["train"] if is_player(e)] * (a.player_weight - 1)
     N = len(vocab)
     is_ent = torch.tensor([w["kind"] == "ent" for w in vocab], device=DEV)
     E0 = torch.tensor(np.load(a.start).astype(np.float32), device=DEV)
@@ -153,6 +169,9 @@ def main():
     eye = torch.eye(d, device=DEV)
     Tt, Ct, nt = pack(sets["train"])
     val_pack = pack(sets["val"])
+    pval_pack = pack(player_val) if player_val else None
+    if pval_pack:
+        print(f"[{a.name}] {len(player_val)} player-style validation formulas (held-out targets)", flush=True)
     gen = torch.Generator(device=DEV).manual_seed(a.seed)
     history, best, best_state = [], None, None
     base = retrieval(build(E0, eye, torch.zeros_like(D)), val_pack, is_ent)
@@ -200,13 +219,20 @@ def main():
             E = build(E0, M, D)
             val = retrieval(E, val_pack, is_ent)
             drift = float((E * E0).sum(1).mean())
+            pv = retrieval(E, pval_pack, is_ent, n_clues=4) if pval_pack else None
         row = {"epoch": epoch, "loss": total / steps, "drift": drift, **{f"val_{k}": v for k, v in val.items()}}
+        if pv:
+            row.update({f"pval_{k}": v for k, v in pv.items()})
         history.append(row)
         flag = ""
-        if best is None or val["logrank"] < best["val_logrank"] - 1e-4:
+        # with player-style validation available, it decides: it is the closest thing to the game
+        key = "pval_logrank" if pv else "val_logrank"
+        if best is None or row[key] < best[key] - 1e-4:
             best, best_state, flag = row, E.detach().cpu().numpy(), "  *"
         print(f"[{a.name}] epoch {epoch:2d}/{a.epochs} · loss {row['loss']:.3f} · val top1 {100 * val['top1']:.1f}% "
-              f"top5 {100 * val['top5']:.1f}% median #{val['median']:.0f} · cosine to start {drift:.3f} · "
+              f"top5 {100 * val['top5']:.1f}% median #{val['median']:.0f}"
+              + (f" · player val top1 {100 * pv['top1']:.1f}% top5 {100 * pv['top5']:.1f}%" if pv else "")
+              + f" · cosine to start {drift:.3f} · "
               f"{time.time() - t0:.0f}s{flag}", flush=True)
         if epoch - best["epoch"] >= a.patience:
             print(f"[{a.name}] no progress on validation for {a.patience} epochs, stopping", flush=True)

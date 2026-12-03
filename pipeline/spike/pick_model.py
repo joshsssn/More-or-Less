@@ -48,7 +48,8 @@ if __name__ == "__main__":
         b = bench(unit(np.load(p).astype(np.float32)))
         rows.append((p.stem, h, b))
     for name, h, b in rows:
+        pv = (f" pval {100 * h['best']['pval_top1']:4.1f}/{100 * h['best']['pval_top5']:4.1f}" if h and 'pval_top1' in h['best'] else '')
         val = (f"val top1 {100 * h['best']['val_top1']:4.1f}% top5 {100 * h['best']['val_top5']:4.1f}% med #{h['best']['val_median']:<4.0f} "
-               f"ep {h['best']['epoch']:<2d} drift {h['best']['drift']:.2f}") if h else "untrained".ljust(54)
+               f"ep {h['best']['epoch']:<2d} drift {h['best']['drift']:.2f}" + pv) if h else "untrained".ljust(54)
         print(f"{name:42s} | {val} | BENCH rules #1 {100 * b['rules'][0]:3.0f}% top5 {100 * b['rules'][1]:3.0f}% logrank {b['rules'][2]:.2f} "
               f"| no mask #1 {100 * b['nomask'][0]:3.0f}% top5 {100 * b['nomask'][1]:3.0f}%")
