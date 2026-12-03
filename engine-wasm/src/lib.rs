@@ -44,6 +44,13 @@ pub struct TargetDef {
     pub par: u8,
     #[serde(default)]
     pub hint: String,
+    /// Faux pour les cibles réservées au mode libre (trop difficiles pour un mot du jour).
+    #[serde(default = "yes")]
+    pub daily: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Deserialize)]
@@ -255,7 +262,7 @@ impl Engine {
             .iter()
             .find(|t| t.id == id)
             .cloned()
-            .unwrap_or(TargetDef { id, par: 0, hint: String::new() })
+            .unwrap_or(TargetDef { id, par: 0, hint: String::new(), daily: false })
     }
 
     pub fn target_info(&self, id: u32) -> Option<TargetInfo> {
@@ -504,17 +511,20 @@ impl Engine {
     /// Cible du jour : chaque « tour » de la liste est une permutation différente, donc
     /// aucune cible ne revient avant que toutes soient passées.
     pub fn daily(&self, day: u32) -> Option<u32> {
-        let len = self.targets.len();
+        let mut pool: Vec<u32> = self.targets.iter().filter(|t| t.daily).map(|t| t.id).collect();
+        if pool.is_empty() {
+            pool = self.targets.iter().map(|t| t.id).collect();
+        }
+        let len = pool.len();
         if len == 0 {
             return None;
         }
         let mut seed = 0x5EC7_0000_u64 ^ (day as u64 / len as u64);
-        let mut perm: Vec<usize> = (0..len).collect();
         for i in (1..len).rev() {
             let j = (splitmix64(&mut seed) % (i as u64 + 1)) as usize;
-            perm.swap(i, j);
+            pool.swap(i, j);
         }
-        Some(self.targets[perm[day as usize % len]].id)
+        Some(pool[day as usize % len])
     }
 
     pub fn random(&self, seed: u32) -> Option<u32> {
@@ -652,7 +662,7 @@ mod tests {
         }
         let words: Vec<&str> = WORDS.iter().map(|w| w.0).collect();
         let vocab = format!(
-            r#"{{"words":{},"targets":[{{"id":1,"par":3,"hint":"royauté"}},{{"id":6,"par":3}},{{"id":10,"par":2}}],"config":{}}}"#,
+            r#"{{"words":{},"targets":[{{"id":1,"par":3,"hint":"royauté"}},{{"id":6,"par":3}},{{"id":10,"par":2,"daily":false}}],"config":{}}}"#,
             serde_json::to_string(&words).unwrap(),
             config
         );
@@ -756,9 +766,11 @@ mod tests {
     fn daily_target_is_deterministic_and_cycles_through_all() {
         let e = engine("{}");
         assert_eq!(e.daily(42), e.daily(42));
-        let mut seen: Vec<u32> = (0..3).map(|d| e.daily(d).unwrap()).collect();
+        // la cible 10 est réservée au mode libre : elle ne sort jamais comme mot du jour
+        let mut seen: Vec<u32> = (0..2).map(|d| e.daily(d).unwrap()).collect();
         seen.sort();
-        assert_eq!(seen, [1, 6, 10]);
+        assert_eq!(seen, [1, 6]);
+        assert!((0..50).all(|d| e.daily(d) != Some(10)));
     }
 
     #[test]
