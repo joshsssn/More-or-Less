@@ -29,11 +29,14 @@ pub struct Config {
     pub win_rank: u32,
     pub min_terms: usize,
     pub max_terms: usize,
+    /// Un candidat dont la similarité avec un seul mot de la formule dépasse ce seuil est un
+    /// quasi-synonyme de ce mot (« océan » pour « mer ») : il ne compte pas dans le classement.
+    pub mask_sim: f32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { ban_k: 5, ban_tau: 1.0, win_rank: 10, min_terms: 2, max_terms: 6 }
+        Config { ban_k: 5, ban_tau: 1.0, win_rank: 5, min_terms: 2, max_terms: 6, mask_sim: 0.5 }
     }
 }
 
@@ -60,6 +63,9 @@ struct VocabFile {
     targets: Vec<TargetDef>,
     #[serde(default)]
     config: Config,
+    /// Identifiants des noms propres et expressions (le reste : mots communs).
+    #[serde(default)]
+    entities: Vec<u32>,
 }
 
 /// Pourquoi un mot est refusé comme opérande.
@@ -108,6 +114,9 @@ pub struct Eval {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bad_id: Option<u32>,
     pub top: Vec<Hit>,
+    /// L'entrée la plus proche toutes catégories confondues, si elle n'est pas déjà en tête du podium.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closest: Option<Hit>,
     pub target_rank: u32,
     pub target_sim: f32,
     pub n: u32,
@@ -149,6 +158,10 @@ pub struct TargetInfo {
     pub banned: u32,
     /// Rayon de la zone interdite sur la carte 2D.
     pub zone_r: f32,
+    /// Vrai si la cible est un nom propre ou une expression.
+    pub entity: bool,
+    /// Nombre d'entrées de sa catégorie : c'est parmi elles que la cible est classée.
+    pub scope: u32,
 }
 
 #[wasm_bindgen]
@@ -159,6 +172,8 @@ pub struct Engine {
     inv_norm: Vec<f32>,
     words: Vec<String>,
     folded: Vec<String>,
+    /// Catégorie de chaque entrée : nom propre / expression, ou mot commun.
+    is_ent: Vec<bool>,
     targets: Vec<TargetDef>,
     cfg: Config,
     state: Option<TargetState>,
@@ -213,11 +228,23 @@ impl Engine {
             .collect();
         let folded = vocab.words.iter().map(|w| fold(w)).collect();
         let targets = vocab.targets.into_iter().filter(|t| (t.id as usize) < n).collect();
-        Ok(Engine { dim, n, vecs, inv_norm, words: vocab.words, folded, targets, cfg: vocab.config, state: None })
+        let mut is_ent = vec![false; n];
+        for &id in &vocab.entities {
+            if let Some(flag) = is_ent.get_mut(id as usize) {
+                *flag = true;
+            }
+        }
+        Ok(Engine { dim, n, vecs, inv_norm, words: vocab.words, folded, is_ent, targets, cfg: vocab.config, state: None })
     }
 
     fn row(&self, id: usize) -> &[i8] {
         &self.vecs[id * self.dim..(id + 1) * self.dim]
+    }
+
+    /// Similarité cosinus entre deux entrées du dictionnaire.
+    fn cos(&self, a: usize, b: usize) -> f32 {
+        let dot: i32 = self.row(a).iter().zip(self.row(b)).map(|(&x, &y)| x as i32 * y as i32).sum();
+        dot as f32 * self.inv_norm[a] * self.inv_norm[b]
     }
 
     /// Vecteur unitaire (norme 1) d'un mot.
@@ -275,7 +302,9 @@ impl Engine {
             ),
             _ => (0, 0.0),
         };
-        Some(TargetInfo { id, word, par: def.par, hint: def.hint, banned, zone_r })
+        let entity = self.is_ent[id as usize];
+        let scope = self.is_ent.iter().filter(|&&e| e == entity).count() as u32;
+        Some(TargetInfo { id, word, par: def.par, hint: def.hint, banned, zone_r, entity, scope })
     }
 
     /// Active une cible : calcule sa zone interdite et le repère de la carte.
@@ -382,17 +411,32 @@ impl Engine {
         let target_sim = sims[t];
         let ops: Vec<&str> = ids.iter().map(|&id| self.folded[id as usize].as_str()).collect();
 
+        // Les noms propres vivent dans une région de l'espace à part : une somme de mots communs
+        // reste toujours plus proche d'autres mots communs. La cible est donc classée parmi les
+        // entrées de sa propre catégorie.
+        let scope = self.is_ent[t];
         // Règle d'or word2vec : les opérandes (et les mots de leur famille : pluriels, dérivés) ne
         // comptent ni dans le podium ni dans le rang de la cible.
+        // Même sort pour leurs quasi-synonymes : sans cela, « mer + grand + animal » répond
+        // « océan, large » au lieu de « baleine ».
+        let related = |j: usize| {
+            j != t
+                && (ids.iter().any(|&id| self.cos(j, id as usize) > self.cfg.mask_sim)
+                    || ops.iter().any(|op| morph_related(&self.folded[j], op)))
+        };
         let mut top: Vec<(f32, usize)> = Vec::with_capacity(TOP_K + 1);
         let mut better = 0u32;
+        let mut closest: Option<(f32, usize)> = None;
         for (j, &s) in sims.iter().enumerate() {
-            let beats_target = s > target_sim;
-            let enters_top = top.len() < TOP_K || s > top[top.len() - 1].0;
-            if !(beats_target || enters_top) {
+            if self.is_ent[j] != scope {
+                if closest.map_or(true, |(best, _)| s > best) && !related(j) {
+                    closest = Some((s, j));
+                }
                 continue;
             }
-            if j != t && ops.iter().any(|op| morph_related(&self.folded[j], op)) {
+            let beats_target = s > target_sim;
+            let enters_top = top.len() < TOP_K || s > top[top.len() - 1].0;
+            if !(beats_target || enters_top) || related(j) {
                 continue;
             }
             if beats_target {
@@ -404,24 +448,25 @@ impl Engine {
                 top.truncate(TOP_K);
             }
         }
+        let hit = |sim: f32, j: usize| {
+            let (x, y) = self.project_word(st, j);
+            Hit { id: j as u32, word: self.words[j].clone(), sim, zone: st.ban[j] != Ban::Free, x, y }
+        };
+        // l'autre catégorie n'est signalée que si elle fait mieux que la tête du podium
+        let closest = closest.filter(|&(s, _)| top.first().map_or(true, |&(best, _)| s > best)).map(|(s, j)| hit(s, j));
 
         let target_rank = better + 1;
         let (x, y) = self.project(dot_f(&r, &st.e1), dot_f(&r, &st.e2), target_sim);
-        let top = top
-            .into_iter()
-            .map(|(sim, j)| {
-                let (x, y) = self.project_word(st, j);
-                Hit { id: j as u32, word: self.words[j].clone(), sim, zone: st.ban[j] != Ban::Free, x, y }
-            })
-            .collect();
+        let top = top.into_iter().map(|(sim, j)| hit(sim, j)).collect();
         Eval {
             ok: true,
             error: None,
             bad_id: None,
             top,
+            closest,
             target_rank,
             target_sim,
-            n: self.n as u32,
+            n: self.is_ent.iter().filter(|&&e| e == scope).count() as u32,
             terms: ids.len() as u32,
             win: target_rank <= self.cfg.win_rank,
             snipe: target_rank == 1,
@@ -651,6 +696,7 @@ mod tests {
         ("vieux", &[(5, 100)]),
         ("Tour Eiffel", &[(6, 100), (7, 50)]),
         ("princesse", &[(0, 70), (2, 100), (8, 30)]),
+        ("Big Ben", &[(6, 100), (9, 50)]),
     ];
 
     fn engine(config: &str) -> Engine {
@@ -662,7 +708,7 @@ mod tests {
         }
         let words: Vec<&str> = WORDS.iter().map(|w| w.0).collect();
         let vocab = format!(
-            r#"{{"words":{},"targets":[{{"id":1,"par":3,"hint":"royauté"}},{{"id":6,"par":3}},{{"id":10,"par":2,"daily":false}}],"config":{}}}"#,
+            r#"{{"words":{},"targets":[{{"id":1,"par":3,"hint":"royauté"}},{{"id":6,"par":3}},{{"id":10,"par":2,"daily":false}}],"entities":[10,12],"config":{}}}"#,
             serde_json::to_string(&words).unwrap(),
             config
         );
@@ -680,7 +726,7 @@ mod tests {
 
     #[test]
     fn king_minus_man_plus_woman_is_queen() {
-        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99}"#);
+        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
         e.activate(id(&e, "reine")).unwrap();
         let r = e.eval(&[id(&e, "roi"), id(&e, "homme"), id(&e, "femme")], &[1, -1, 1]);
         assert!(r.ok, "{:?}", r.error);
@@ -694,7 +740,7 @@ mod tests {
 
     #[test]
     fn operands_do_not_count_in_rank() {
-        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99}"#);
+        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
         e.activate(id(&e, "reine")).unwrap();
         // « femme » seule + « roi » : sans l'exclusion, roi et femme passeraient devant reine.
         let r = e.eval(&[id(&e, "roi"), id(&e, "femme")], &[1, 1]);
@@ -703,7 +749,7 @@ mod tests {
 
     #[test]
     fn validation_errors() {
-        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99}"#);
+        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
         assert_eq!(e.eval(&[0, 2], &[1, 1]).error, Some("no_target"));
         e.activate(id(&e, "reine")).unwrap();
         assert_eq!(e.eval(&[0], &[1]).error, Some("too_few"));
@@ -718,7 +764,7 @@ mod tests {
 
     #[test]
     fn exclusion_zone() {
-        let mut e = engine(r#"{"ban_k":1,"ban_tau":0.99}"#);
+        let mut e = engine(r#"{"ban_k":1,"ban_tau":0.99,"mask_sim":2.0}"#);
         let info = e.activate(id(&e, "sorcier")).unwrap();
         assert_eq!(e.ban_of(id(&e, "sorcier")), Ban::Target);
         assert_eq!(e.ban_of(id(&e, "sorcière")), Ban::Morph);
@@ -743,10 +789,46 @@ mod tests {
 
     #[test]
     fn multiword_target_bans_its_words() {
-        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99}"#);
+        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
         e.activate(id(&e, "Tour Eiffel")).unwrap();
         let c = e.check(id(&e, "chat")).unwrap();
         assert_eq!(c.ban, 0);
+    }
+
+    #[test]
+    fn a_name_is_ranked_among_names_only() {
+        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
+        let info = e.activate(id(&e, "Tour Eiffel")).unwrap();
+        assert!(info.entity);
+        assert_eq!(info.scope, 2);
+        // « chat + vieux » n'a rien à voir avec la cible, mais elle n'a qu'un rival : Big Ben
+        let r = e.eval(&[id(&e, "chat"), id(&e, "vieux")], &[1, 1]);
+        assert!(r.target_rank <= 2);
+        assert_eq!(r.n, 2);
+        assert!(r.top.iter().all(|h| h.word == "Tour Eiffel" || h.word == "Big Ben"));
+        // le mot commun le plus proche est signalé à part
+        assert!(r.closest.is_some());
+        // une cible « mot commun » n'est jamais concurrencée par un nom propre
+        e.activate(id(&e, "reine")).unwrap();
+        let r = e.eval(&[id(&e, "roi"), id(&e, "femme")], &[1, 1]);
+        assert!(r.top.iter().all(|h| h.word != "Tour Eiffel" && h.word != "Big Ben"));
+    }
+
+    #[test]
+    fn near_synonyms_of_an_operand_do_not_count() {
+        // « princesse » est un quasi-synonyme de « femme » : sans seuil elle figure au podium.
+        let mut loose = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
+        loose.activate(id(&loose, "reine")).unwrap();
+        let before = loose.eval(&[id(&loose, "femme"), id(&loose, "chat")], &[1, 1]);
+        assert!(before.top.iter().any(|h| h.word == "princesse"));
+
+        let mut strict = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":0.5}"#);
+        strict.activate(id(&strict, "reine")).unwrap();
+        let after = strict.eval(&[id(&strict, "femme"), id(&strict, "chat")], &[1, 1]);
+        // « princesse » (cosinus 0,8 avec « femme ») sort du classement, la cible y reste
+        assert!(after.top.iter().all(|h| h.word != "princesse"));
+        assert!(after.top.iter().any(|h| h.word == "reine"));
+        assert!(after.target_rank <= before.target_rank);
     }
 
     #[test]
@@ -775,7 +857,7 @@ mod tests {
 
     #[test]
     fn map_coordinates_are_finite_and_target_is_centre() {
-        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99}"#);
+        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
         e.activate(id(&e, "reine")).unwrap();
         let r = e.eval(&[id(&e, "roi"), id(&e, "homme"), id(&e, "femme")], &[1, -1, 1]);
         let far = e.eval(&[id(&e, "chat"), id(&e, "vieux")], &[1, 1]);
@@ -788,13 +870,15 @@ mod tests {
 
     #[test]
     fn json_api_shapes() {
-        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99}"#);
+        let mut e = engine(r#"{"ban_k":0,"ban_tau":0.99,"mask_sim":2.0}"#);
         let info: serde_json::Value = serde_json::from_str(&e.set_target(1)).unwrap();
         assert_eq!(info["word"], "reine");
         assert_eq!(info["par"], 3);
         let ev: serde_json::Value = serde_json::from_str(&e.evaluate(&[0, 2, 3], &[1, -1, 1])).unwrap();
         assert_eq!(ev["ok"], true);
         assert_eq!(ev["target_rank"], 1);
-        assert_eq!(ev["top"].as_array().unwrap().len(), 9);
+        // 13 entrées, moins 3 opérandes, moins les 2 noms propres (autre catégorie)
+        assert_eq!(ev["top"].as_array().unwrap().len(), 8);
+        assert_eq!(ev["n"], 11);
     }
 }
