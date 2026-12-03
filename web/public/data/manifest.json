@@ -1,10 +1,10 @@
 {
   "fr": {
-    "build": "58d5149fe5fc",
+    "build": "61d444752cee",
     "n": 17101,
     "dim": 256,
     "targets": 1484,
-    "daily": 1396,
-    "bytes": 3795993
+    "daily": 1460,
+    "bytes": 3881206
   }
 }

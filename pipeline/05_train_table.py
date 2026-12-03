@@ -121,6 +121,8 @@ def main():
     ap.add_argument("--examples", default="examples_fr.json", help="training examples file in cache/defs")
     ap.add_argument("--player-weight", type=int, default=1, help="how many times player-style examples are repeated")
     ap.add_argument("--patience", type=int, default=6)
+    ap.add_argument("--deploy", action="store_true",
+                    help="train on every target for exactly --epochs epochs (after the method has been judged)")
     ap.add_argument("--mask-sim", type=float, default=2.0,
                     help="during training, ignore wrong answers this close to a clue, as the game does (2 = off)")
     ap.add_argument("--tag", default="", help="suffix for the output files, to keep several settings side by side")
@@ -135,15 +137,22 @@ def main():
     base = json.loads((CACHE / "defs" / "examples_fr.json").read_text(encoding="utf-8"))["examples"]
     split, bench = load_split(vocab, base)
     examples = json.loads((CACHE / "defs" / a.examples).read_text(encoding="utf-8"))["examples"]
+    if a.deploy:
+        # Final table for the game: the settings and the number of epochs were chosen and judged on
+        # held-out targets; now every target is used, including those that were held out. The
+        # validation figures printed below are therefore no longer a measure of generalisation.
+        heldout = dict(split)
+        split = {e["t"]: "train" for e in examples}
+        bench = set()
     for e in examples:  # entries only the new data covers join the training set
         if e["t"] not in split and e["t"] not in bench:
             split[e["t"]] = "train"
     is_player = lambda e: e.get("src", "").startswith("player")  # noqa: E731
     sets = {"train": [e for e in examples if split.get(e["t"]) == "train"],
-            "val": [e for e in base if split.get(e["t"]) == "val"],
-            "test": [e for e in base if split.get(e["t"]) == "test"]}
+            "val": [e for e in base if (heldout if a.deploy else split).get(e["t"]) == "val"],
+            "test": [e for e in base if (heldout if a.deploy else split).get(e["t"]) == "test"]}
     # player-style formulas of held-out targets: the validation set closest to the real game
-    player_val = [e for e in examples if e.get("src") == "player" and split.get(e["t"]) == "val"]
+    player_val = [e for e in examples if e.get("src") == "player" and (heldout if a.deploy else split).get(e["t"]) == "val"]
     sets["train"] += [e for e in sets["train"] if is_player(e)] * (a.player_weight - 1)
     N = len(vocab)
     is_ent = torch.tensor([w["kind"] == "ent" for w in vocab], device=DEV)
@@ -227,7 +236,7 @@ def main():
         flag = ""
         # with player-style validation available, it decides: it is the closest thing to the game
         key = "pval_logrank" if pv else "val_logrank"
-        if best is None or row[key] < best[key] - 1e-4:
+        if a.deploy or best is None or row[key] < best[key] - 1e-4:
             best, best_state, flag = row, E.detach().cpu().numpy(), "  *"
         print(f"[{a.name}] epoch {epoch:2d}/{a.epochs} · loss {row['loss']:.3f} · val top1 {100 * val['top1']:.1f}% "
               f"top5 {100 * val['top5']:.1f}% median #{val['median']:.0f}"

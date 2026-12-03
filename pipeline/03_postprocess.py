@@ -96,6 +96,7 @@ def main():
                     help="results this close to a single operand are its near-synonyms and do not count")
     ap.add_argument("--pool", type=int, default=8000, help="operands a player plausibly thinks of")
     ap.add_argument("--nouns", type=int, default=900, help="common nouns kept as target candidates")
+    ap.add_argument("--targets-from", default=None, help="vocab.json.gz of a previous pack whose target list is reused")
     ap.add_argument("--table", default=None,
                     help="ready-made N x dim table (e.g. a trained one): skips centring and PCA")
     ap.add_argument("--par-gold", type=float, default=0.17,
@@ -157,6 +158,11 @@ def main():
     nouns = sorted(nouns, key=lambda i: -concreteness[i])[:a.nouns]
     curated = [i for i, w in enumerate(vocab) if w.get("curated")]
     candidates = list(dict.fromkeys(curated + nouns))
+    if a.targets_from:
+        # keep the target list of an existing pack: it is the list the player-style clues were written for
+        import gzip as _gz
+        old = json.loads(_gz.open(a.targets_from).read())
+        candidates = [index[fold(old["words"][t["id"]])] for t in old["targets"] if fold(old["words"][t["id"]]) in index]
     log(f"[{a.lang}] {len(candidates)} target candidates ({len(curated)} curated icons, {len(nouns)} concrete nouns)")
     log(f"[{a.lang}] most concrete nouns: {', '.join(names[i] for i in nouns[:25])}")
 
