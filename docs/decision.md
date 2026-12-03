@@ -301,4 +301,67 @@ Un piège a été évité à la conception. Une entrée qui n'est jamais cible p
 | B | Wikipedia2Vec. Les 366 entrées qu'il ne connaît pas sont reconstituées à partir de leur vecteur Qwen ; cette reconstitution est médiocre (cosinus 0,47 avec le vrai vecteur sur des entrées connues) |
 | C | Les deux vecteurs de chaque entrée accolés, puis réduits à 256 dimensions |
 
-*La suite de cette section est écrite au fil de la nuit.*
+### Premier essai : la table apprend par cœur
+
+Avec les premiers réglages, l'erreur d'entraînement s'effondrait tandis que le score sur les entrées de validation montait à la première époque puis redescendait : la table mémorisait ses exemples au lieu d'apprendre quelque chose de transférable. Ce premier essai était aussi très lent, 95 secondes par époque, parce que les exemples étaient traités un par un. La boucle a été réécrite pour travailler par lots : 2 secondes par époque, ce qui a permis de chercher les réglages sérieusement plutôt qu'au jugé.
+
+Treize réglages ont été comparés sur les entrées de validation.
+
+| Ce qu'on laisse bouger | Meilleur score de validation (mot retrouvé dans le top 5) |
+|---|---|
+| Rien (table de départ) | 8,0 % |
+| La transformation commune `M` seule | 11 % |
+| Chaque entrée, fortement retenue | 12 à 13 % |
+| Chaque entrée, peu retenue, avec arrêt précoce | 16 à 18 % |
+
+Contre l'intuition de départ, la transformation commune rapporte peu, et c'est le mouvement individuel des vecteurs qui généralise le mieux, à condition d'arrêter très tôt (dès la première époque). L'explication probable : les mots qui servent d'indices reviennent dans des centaines de définitions, donc leur vecteur est ajusté par de très nombreux exemples, et cet ajustement profite ensuite à des cibles jamais vues.
+
+### La définition n'est pas la formule d'un joueur
+
+Retrouver un mot à partir de sa définition est une tâche voisine du jeu, pas le jeu. Pour choisir entre les variantes, on a donc regardé deux choses : les entrées de validation, et le banc de 58 formules d'origine, dont les cibles avaient été exclues de l'entraînement. Le second jeu de formules est resté fermé jusqu'au verdict.
+
+Le résultat a été instructif.
+
+| Table Qwen | Sans masquage des synonymes (#1 / top 5) | Avec la règle du jeu, seuil 0,5 (#1 / top 5) |
+|---|---|---|
+| De départ | 45 % / 83 % | 84 % / 97 % |
+| Entraînée | 67 % / 91 % | 78 % / 97 % |
+| Mélange à parts égales des deux | 72 % / 90 % | 88 % / 97 % |
+
+La table entraînée est bien meilleure quand on lui retire la béquille du masquage : l'entraînement a appris à l'espace ce que la règle imposait de l'extérieur. Mais avec la règle, elle n'apporte rien, et fait même un peu moins bien. Intégrer la règle de masquage dans l'objectif d'entraînement a été essayé : cela n'a rien amélioré.
+
+Ce qui marche le mieux est le plus simple : faire la moyenne de la table entraînée et de sa table de départ. Le mélange garde ce que l'entraînement a appris sans perdre ce que la table savait déjà. C'est ce mélange qui a été désigné candidat au déploiement.
+
+### La règle de décision, écrite avant le verdict
+
+Avant d'ouvrir le second jeu de formules, la règle a été consignée dans l'historique du dépôt : le candidat ne remplace le pack en ligne que s'il fait au moins aussi bien sur la première place et sur le top 5, mieux d'au moins 5 points sur l'un des deux, et s'il améliore aussi la recherche par définition sur les entrées mises de côté.
+
+### Le verdict
+
+Trois juges, du plus indépendant au moins indépendant : 66 formules neuves jamais utilisées pour régler quoi que ce soit, 4 308 définitions d'entrées mises de côté, et le banc d'origine.
+
+| Table | Formules neuves, règles du jeu (#1 / top 5) | Formules neuves, tout le dictionnaire, sans masquage (#1 / top 5) | Définitions mises de côté (top 5, rang médian) |
+|---|---|---|---|
+| **En ligne** (Qwen, sans intervention) | 67 % / 91 % | 26 % / 50 % | 10,2 %, #282 |
+| A — Qwen après effacement, non entraînée | 71 % / 88 % | 24 % / 55 % | 10,1 %, #291 |
+| A entraînée | 73 % / 89 % | 42 % / 77 % | 19,6 %, #97 |
+| **A mélangée (candidat)** | **71 % / 92 %** | 38 % / 67 % | 15,6 %, #144 |
+| B — Wikipedia2Vec, non entraînée | 32 % / 52 % | 12 % / 24 % | 7,6 %, #553 |
+| B entraînée | 39 % / 62 % | 17 % / 38 % | 14,5 %, #191 |
+| C — fusion, non entraînée | 61 % / 80 % | 26 % / 50 % | 11,1 %, #252 |
+| C entraînée | 65 % / 86 % | 39 % / 64 % | 21,2 %, #78 |
+| C mélangée | 70 % / 88 % | 38 % / 62 % | 17,5 %, #122 |
+
+**Ce que dit ce tableau.**
+
+- *Le chiffre honnête du jeu en ligne est 67 % et 91 %*, pas les 81 % et 93 % du banc d'origine. L'écart mesure exactement le biais annoncé en tête de ce journal : les règles avaient été réglées sur ce banc.
+- *L'entraînement améliore réellement l'espace.* Les définitions d'entrées jamais vues sont retrouvées deux fois plus souvent (10 % → 20 %), et sans aucune règle d'aide, la bonne réponse sort première dans 42 % des formules neuves au lieu de 26 %. L'îlot des noms propres et le problème des quasi-synonymes sont en partie résorbés dans les vecteurs eux-mêmes.
+- *Sous les règles du jeu, le gain est dans le bruit.* Le candidat fait 71 % contre 67 % en première place et 92 % contre 91 % dans le top 5. Formule par formule, il fait mieux sur 14, moins bien sur 6, et pareil sur 46 ; un test des signes donne p = 0,12. Ce n'est pas un écart qu'on peut affirmer.
+- *Wikipedia2Vec ne rattrape pas son retard.* L'entraînement lui fait gagner 7 à 10 points, mais il reste loin derrière, y compris sur les mots communs où on l'attendait. La fusion hérite de sa faiblesse : elle est la meilleure pour retrouver un mot par sa définition (21 %), mais moins bonne que Qwen seul sur les formules.
+- *Les gains et les pertes ne sont pas au même endroit.* L'entraînement redresse des cas durs (`lettre + boîte + homme → facteur` passe du rang 881 au rang 103, `argent + voler + banque → braquage` de 57 à 15) et abîme légèrement quelques cas faciles (`école + pause → récréation` de 1 à 2).
+
+**Décision.** La règle fixée à l'avance n'est pas remplie : +4,5 points en première place, +1,5 dans le top 5. Le pack en ligne n'a donc pas été remplacé à ce stade. Les trois tables entraînées sont conservées dans le dossier `models/` du dépôt, avec la table Qwen de départ.
+
+Le classement des trois modèles entraînés, sur les formules neuves avec les règles du jeu : Qwen (73 % / 89 %), fusion (65 % / 86 %), Wikipedia2Vec (39 % / 62 %).
+
+*La suite de la nuit est écrite ci-dessous.*
