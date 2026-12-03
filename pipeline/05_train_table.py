@@ -119,6 +119,7 @@ def main():
                     help="wrong answers come from the target's category (the game rule) or from everything")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--examples", default="examples_fr.json", help="training examples file in cache/defs")
+    ap.add_argument("--player-fraction", type=float, default=1.0, help="share of targets whose player clues are used")
     ap.add_argument("--player-weight", type=int, default=1, help="how many times player-style examples are repeated")
     ap.add_argument("--patience", type=int, default=6)
     ap.add_argument("--deploy", action="store_true",
@@ -144,6 +145,10 @@ def main():
         heldout = dict(split)
         split = {e["t"]: "train" for e in examples}
         bench = set()
+    if a.player_fraction < 1:  # learning curve: keep the player-style clues of a random share of targets
+        keep = {t for t in sorted({e["t"] for e in examples if e.get("src", "").startswith("player")})
+                if rng.random() < a.player_fraction}
+        examples = [e for e in examples if not e.get("src", "").startswith("player") or e["t"] in keep]
     for e in examples:  # entries only the new data covers join the training set
         if e["t"] not in split and e["t"] not in bench:
             split[e["t"]] = "train"

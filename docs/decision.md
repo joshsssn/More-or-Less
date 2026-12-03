@@ -465,4 +465,59 @@ Trois réserves doivent accompagner ce résultat.
 
 Le par a été recalculé pour la nouvelle table, plus exigeant puisque les formules courtes y réussissent mieux : 323 cibles à 2 mots, 808 à 3, 353 à 4.
 
-*La suite est écrite ci-dessous.*
+## 15. Chercher le plafond
+
+Une fois la table en ligne, la consigne restait de pousser. Trois pistes ont été examinées.
+
+### Plus de données du même genre : le plateau est atteint
+
+Une courbe d'apprentissage a d'abord été tracée, en n'utilisant qu'une partie des indices de joueur et en mesurant sur les cibles de validation.
+
+| Part des indices de joueur utilisée | Réponse en #1 | Top 5 |
+|---|---|---|
+| 0 % (pack précédent) | 43 % | 58 % |
+| 25 % | 50 % | 65 % |
+| 50 % | 51 % | 70 % |
+| 75 % | 54 % | 70 % |
+| 100 % | 55 % | 71 % |
+
+La courbe monte encore mais s'aplatit. Une seconde vague a quand même été commandée : six formules de plus par cible, écrites par « un autre joueur » qui devait prendre d'autres angles, et des indices pour 1 500 entrées courantes qui ne sont pas des cibles. Les rédacteurs ont eux-mêmes signalé une qualité inégale : beaucoup de formules ont été assemblées mécaniquement à partir d'une liste de mots, avec des répétitions.
+
+Sur le juge de 200 formules, la table entraînée avec cette seconde vague fait 78 % en première place et 91 % dans le top 5, contre 80 % et 92 % sans elle : mieux sur 19 formules, moins bien sur 27. Aucun gain. Les 1 500 entrées supplémentaires, testées seules, n'apportent rien non plus. La table en ligne n'a donc pas été remplacée, et la seconde vague n'a pas été utilisée pour l'entraînement.
+
+### La seconde vague comme jeu de test
+
+Ces formules servent en revanche à mesurer ce qui se passe réellement dans une partie : la cible est connue du modèle, la formule ne l'est pas. Sur 1 500 formules tirées au hasard, avec toutes les règles et les tabous refusés.
+
+| Table | Formules refusées pour un mot tabou | Parmi les acceptées : rang 1 | Victoire (top 5) | Rang médian |
+|---|---|---|---|---|
+| Pack précédent | 15 % | 19 % | 36 % | #20 |
+| **Table en ligne** | 41 % | **62 %** | **78 %** | **#1** |
+
+C'est la mesure la plus proche du jeu réel dont on dispose, et c'est aussi la plus favorable : le taux de victoire fait plus que doubler. Le pack précédent s'en sortait mal sur ces formules moins évidentes que celles des premiers bancs.
+
+Le prix à payer se lit dans la première colonne : 41 % des formules naturelles contiennent désormais un mot tabou. L'entraînement rapproche de chaque cible ses descripteurs les plus évidents, et ce sont eux qui deviennent tabous. C'est l'esprit du jeu Taboo, et l'interface explique le refus (« tu chauffes, contourne-le »), mais quatre refus sur dix peuvent lasser. Le nombre de mots tabous est un réglage du pack ; le baisser à 3 rendrait le jeu plus permissif et plus facile. Cela n'a pas été changé sans l'avis d'un joueur.
+
+### Toucher aux poids de Qwen : examiné, écarté
+
+La possibilité avait été ouverte explicitement. Elle a été écartée pour une raison de fond. Le dictionnaire du jeu est fermé : 17 101 entrées, pas une de plus. Une table dispose déjà d'une liberté totale sur chacun de ses vecteurs, donc elle peut apprendre tout ce qu'un réglage fin du réseau lui apprendrait sur ces entrées. Réentraîner Qwen lui-même n'aurait d'intérêt que pour produire de bons vecteurs sur des mots absents du dictionnaire, ce qui n'arrive jamais dans ce jeu. Le coût, lui, aurait été réel : un modèle de 4 milliards de paramètres à faire tenir avec ses gradients dans 4 Go de mémoire graphique.
+
+### Ce que la nuit a appris
+
+- **Le facteur limitant n'était ni le modèle ni l'algorithme, mais la nature des données.** Trois modèles de départ, treize réglages, l'effacement de concepts, un entraînement sur 44 000 définitions : rien de tout cela n'a amélioré le jeu. Sept mille exemples écrits dans la langue du joueur ont fait gagner 19 points.
+- **Un espace meilleur n'est pas un jeu meilleur.** Le premier tour améliorait toutes les mesures « propres » de l'espace et dégradait le jeu. Il a fallu mesurer sur la tâche réelle, avec les règles réelles, pour s'en apercevoir.
+- **Un petit banc ment.** Sur 66 formules, le premier candidat semblait gagner 4 points. Sur 200, il n'en gagnait aucun. Et le pack d'origine valait 61 %, pas les 81 % que le banc de réglage affichait.
+- **Fixer la règle de décision avant de regarder a évité une erreur.** Sans elle, le premier candidat aurait été déployé sur la foi d'un écart qui n'existait pas.
+- **L'intervention chirurgicale est un bon outil de diagnostic, pas un remède.** Effacer l'orthographe ou la direction « nom propre » prouve que l'information est là et qu'on sait la retirer. Cela n'a pas rendu le jeu meilleur.
+
+## État du projet
+
+- **En ligne** : la table Qwen spécialisée, entraînée sur les définitions et sur la première vague d'indices de joueur. Règles : classement dans la catégorie de la cible, 5 mots tabous, quasi-synonymes masqués, victoire au top 5, par de 2 à 4 mots.
+- **Dans le dépôt** : les tables (`models/`), les données d'entraînement synthétiques et leurs consignes (`pipeline/data/`), tous les scripts d'expérience, et ce journal.
+- **Ce qui manque** : le retour de vrais joueurs. Tous les juges de ce projet sont des formules écrites par l'auteur ou par des modèles de langue.
+
+## Questions ouvertes
+
+- **Le jeu est-il devenu trop facile, ou trop souvent bloqué par les tabous ?** Deux réglages du pack y répondent (nombre de mots tabous, rang exigé pour gagner). Il faut un avis de joueur avant d'y toucher.
+- **Les indices écrits par un modèle ressemblent-ils à ceux d'un humain ?** Collecter les formules réellement tapées permettrait de le vérifier, puis de réentraîner sur de vraies données. Un site statique ne les enregistre pas ; il faudrait un moyen de les remonter.
+- **L'anglais** a été retiré pour concentrer l'effort. Toute la méthode est transposable, mais chaque étape devrait être refaite et jugée dans cette langue.
