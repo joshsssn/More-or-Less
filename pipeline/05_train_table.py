@@ -55,6 +55,18 @@ def load_split(vocab, examples, seed=0):
     return split, bench
 
 
+def pack(exs, width=16):
+    """Examples as tensors: targets, clue ids padded to `width`, and number of real clues."""
+    t = torch.tensor([e["t"] for e in exs], device=DEV)
+    c = torch.zeros(len(exs), width, dtype=torch.long, device=DEV)
+    n = torch.zeros(len(exs), dtype=torch.long, device=DEV)
+    for r, e in enumerate(exs):
+        k = min(len(e["clues"]), width)
+        c[r, :k] = torch.tensor(e["clues"][:k], device=DEV)
+        n[r] = k
+    return t, c, n
+
+
 def build(E0, M, D):
     return torch.nn.functional.normalize(E0 @ M + D, dim=1)
 
@@ -62,15 +74,16 @@ def build(E0, M, D):
 @torch.no_grad()
 def retrieval(E, exs, is_ent, n_clues=3, batch=2048):
     """Rank of each target given the first `n_clues` clues of its example, within its category."""
+    T, C, n = exs if isinstance(exs, tuple) else pack(exs)
     ranks = []
-    for s in range(0, len(exs), batch):
-        chunk = exs[s:s + batch]
-        t = torch.tensor([e["t"] for e in chunk], device=DEV)
-        q = torch.stack([E[torch.tensor(e["clues"][:n_clues], device=DEV)].sum(0) for e in chunk])
+    for s in range(0, len(T), batch):
+        t, c, k = T[s:s + batch], C[s:s + batch, :n_clues], n[s:s + batch].clamp(max=n_clues)
+        use = torch.arange(c.shape[1], device=DEV)[None, :] < k[:, None]
+        q = (E[c] * use[..., None]).sum(1)
         sims = torch.nn.functional.normalize(q, dim=1) @ E.T
         sims = sims.masked_fill(is_ent[None, :] != is_ent[t][:, None], -9.0)
-        for r, e in enumerate(chunk):
-            sims[r, e["clues"][:n_clues]] = -9.0  # the words of the formula never count
+        rows, cols = use.nonzero(as_tuple=True)
+        sims[rows, c[rows, cols]] = -9.0  # the words of the formula never count
         st = sims.gather(1, t[:, None])
         ranks.append((sims > st).sum(1) + 1)
     r = torch.cat(ranks).float()
@@ -94,6 +107,10 @@ def main():
     ap.add_argument("--negatives", default="category", choices=["category", "all"],
                     help="wrong answers come from the target's category (the game rule) or from everything")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--patience", type=int, default=6)
+    ap.add_argument("--mask-sim", type=float, default=2.0,
+                    help="during training, ignore wrong answers this close to a clue, as the game does (2 = off)")
+    ap.add_argument("--tag", default="", help="suffix for the output files, to keep several settings side by side")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     torch.manual_seed(a.seed)
@@ -125,43 +142,54 @@ def main():
     is_train_target = torch.zeros(N, dtype=torch.bool, device=DEV)
     is_train_target[[t for t, s in split.items() if s == "train"]] = True
     eye = torch.eye(d, device=DEV)
-    train = sets["train"]
+    Tt, Ct, nt = pack(sets["train"])
+    val_pack = pack(sets["val"])
+    gen = torch.Generator(device=DEV).manual_seed(a.seed)
     history, best, best_state = [], None, None
-    base = retrieval(build(E0, eye, torch.zeros_like(D)), sets["val"], is_ent)
+    base = retrieval(build(E0, eye, torch.zeros_like(D)), val_pack, is_ent)
     print(f"[{a.name}] before training · val top1 {100 * base['top1']:.1f}% top5 {100 * base['top5']:.1f}% "
           f"median #{base['median']:.0f}", flush=True)
 
     for epoch in range(1, a.epochs + 1):
         t0, total, steps = time.time(), 0.0, 0
-        order = rng.permutation(len(train))
+        order = torch.randperm(len(Tt), device=DEV, generator=gen)
         for s in range(0, len(order), a.batch):
-            chunk = [train[j] for j in order[s:s + a.batch]]
+            sel = order[s:s + a.batch]
+            tgt, c, n = Tt[sel], Ct[sel], nt[sel]
             E = build(E0, M, D)
-            tgt = torch.tensor([e["t"] for e in chunk], device=DEV)
-            picked, q = [], []
-            for e in chunk:  # a formula of 2 to 4 clues, as a player would write
-                k = min(len(e["clues"]), int(rng.integers(2, 5)))
-                c = rng.choice(len(e["clues"]), size=k, replace=False)
-                ids = [e["clues"][j] for j in c]
-                picked.append(ids)
-                q.append(E[torch.tensor(ids, device=DEV)].sum(0))
-            logits = torch.nn.functional.normalize(torch.stack(q), dim=1) @ E.T / a.tau
-            allowed = is_train_target[None, :].expand(len(chunk), N).clone()
+            # a formula of 2 to 4 clues drawn at random from the definition, as a player would write
+            k = torch.minimum(torch.randint(2, 5, (len(sel),), device=DEV, generator=gen), n)
+            key = torch.rand(c.shape, device=DEV, generator=gen)
+            key[torch.arange(c.shape[1], device=DEV)[None, :] >= n[:, None]] = 2.0
+            use = key.argsort(1).argsort(1) < k[:, None]
+            q = (E[c] * use[..., None]).sum(1)
+            logits = torch.nn.functional.normalize(q, dim=1) @ E.T / a.tau
+            allowed = is_train_target[None, :].expand(len(sel), N).clone()
             if a.negatives == "category":
                 allowed &= is_ent[None, :] == is_ent[tgt][:, None]
-            for r, ids in enumerate(picked):
-                allowed[r, ids] = False
-            allowed[torch.arange(len(chunk)), tgt] = True
+            rows, cols = use.nonzero(as_tuple=True)
+            allowed[rows, c[rows, cols]] = False
+            if a.mask_sim < 1:
+                # the game ignores near-synonyms of the words of the formula: so does the objective,
+                # otherwise the model spends its capacity beating answers the game never shows
+                with torch.no_grad():
+                    Ed = E.detach()
+                    for j in range(c.shape[1]):
+                        hit = use[:, j]
+                        if hit.any():
+                            near = (Ed[c[hit, j]] @ Ed.T) > a.mask_sim
+                            allowed[hit] &= ~near
+            allowed[torch.arange(len(sel), device=DEV), tgt] = True
             loss = torch.nn.functional.cross_entropy(logits.masked_fill(~allowed, -1e4), tgt)
             reg = a.l2_delta * D.pow(2).sum(1).mean() + a.l2_map * (M - eye).pow(2).sum()
             opt.zero_grad()
             (loss + reg).backward()
             opt.step()
-            total += float(loss)
+            total += loss.item()
             steps += 1
         with torch.no_grad():
             E = build(E0, M, D)
-            val = retrieval(E, sets["val"], is_ent)
+            val = retrieval(E, val_pack, is_ent)
             drift = float((E * E0).sum(1).mean())
         row = {"epoch": epoch, "loss": total / steps, "drift": drift, **{f"val_{k}": v for k, v in val.items()}}
         history.append(row)
@@ -171,17 +199,18 @@ def main():
         print(f"[{a.name}] epoch {epoch:2d}/{a.epochs} · loss {row['loss']:.3f} · val top1 {100 * val['top1']:.1f}% "
               f"top5 {100 * val['top5']:.1f}% median #{val['median']:.0f} · cosine to start {drift:.3f} · "
               f"{time.time() - t0:.0f}s{flag}", flush=True)
-        if epoch - best["epoch"] >= 6:
-            print(f"[{a.name}] no progress on validation for 6 epochs, stopping", flush=True)
+        if epoch - best["epoch"] >= a.patience:
+            print(f"[{a.name}] no progress on validation for {a.patience} epochs, stopping", flush=True)
             break
 
     out = CACHE / "tables"
     out.mkdir(exist_ok=True)
-    np.save(out / f"{a.name}_trained.npy", best_state.astype(np.float32))
-    (out / f"{a.name}_history.json").write_text(json.dumps(
+    stem = f"{a.name}_trained{a.tag}"
+    np.save(out / f"{stem}.npy", best_state.astype(np.float32))
+    (out / f"{stem}_history.json").write_text(json.dumps(
         {"args": vars(a), "before": base, "best": best, "history": history}, indent=1), encoding="utf-8")
     print(f"[{a.name}] kept epoch {best['epoch']} · val top1 {100 * best['val_top1']:.1f}% top5 {100 * best['val_top5']:.1f}% "
-          f"(before {100 * base['top1']:.1f}% / {100 * base['top5']:.1f}%) -> {out / (a.name + '_trained.npy')}", flush=True)
+          f"(before {100 * base['top1']:.1f}% / {100 * base['top5']:.1f}%) -> {out / (stem + '.npy')}", flush=True)
     print(f"[{a.name}] TRAINING DONE", flush=True)
 
 
