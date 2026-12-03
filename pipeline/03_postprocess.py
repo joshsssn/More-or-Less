@@ -85,6 +85,8 @@ def main():
     ap.add_argument("--win-rank", type=int, default=10)
     ap.add_argument("--pool", type=int, default=8000, help="operands a player plausibly thinks of")
     ap.add_argument("--nouns", type=int, default=900, help="common nouns kept as target candidates")
+    ap.add_argument("--daily-density", type=float, default=0.3,
+                    help="share of plausible 3-word formulas that must win for a target to be a daily")
     a = ap.parse_args()
     rng = random.Random(0)
 
@@ -173,7 +175,10 @@ def main():
         par = next((k for k in (2, 3, 4) if density[k] >= 0.08), 5)
         reachable = min(best.values()) <= 3 and density[4] >= 0.01
         if reachable:
-            targets.append({"id": t, "par": par, "density": round(density[3], 4), "sol": example or []})
+            # a daily target must be forgiving: plenty of plausible formulas win, and it reads well
+            daily = density[3] >= a.daily_density and par <= 3 and len(names[t]) <= 22
+            targets.append({"id": t, "par": par, "density": round(density[3], 4), "daily": daily,
+                            "sol": example or []})
             stats["par"][par] = stats["par"].get(par, 0) + 1
         else:
             stats["dropped"] += 1
@@ -183,6 +188,13 @@ def main():
             log(f"[{a.lang}] targets {n_done}/{len(candidates)} ({100 * n_done / len(candidates):.0f}%) · "
                 f"{len(targets)} kept · about {(len(candidates) - n_done) / rate / 60:.1f} min left")
     report["targets"] = len(targets)
+    report["daily_targets"] = sum(t["daily"] for t in targets)
+    dens = np.array([t["density"] for t in targets])
+    log(f"[{a.lang}] density of winning triples: quartiles "
+        f"{np.percentile(dens, 25):.2f} / {np.percentile(dens, 50):.2f} / {np.percentile(dens, 75):.2f} · "
+        f"{report['daily_targets']} targets qualify as daily (density >= {a.daily_density})")
+    hard = sorted(targets, key=lambda x: x["density"])[:15]
+    log(f"[{a.lang}] hardest kept targets: " + ", ".join(names[x["id"]] for x in hard))
     report["targets_dropped"] = stats["dropped"]
     report["par_distribution"] = {str(k): v for k, v in sorted(stats["par"].items())}
     log(f"[{a.lang}] {len(targets)} reachable targets, par distribution {report['par_distribution']}, "
@@ -207,6 +219,7 @@ def main():
     manifest_path = DATA / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     manifest[a.lang] = {"build": build, "n": N, "dim": a.dim, "targets": len(targets),
+                        "daily": report["daily_targets"],
                         "bytes": sum(sizes.values())}
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     report["build"] = build

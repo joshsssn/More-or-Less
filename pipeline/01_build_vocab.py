@@ -50,6 +50,21 @@ NSFW_OK = {
           "grape scrape therap title titan constitu institu substitu restitu pissarro shitake sexton "
           "analog canal banal anatom".split(),
 }
+# Foreign words that film subtitles leave in Lexique383: valid tokens, but not French.
+FOREIGN_FR = set("""former supplier user miss man boy girl kid lady river baby short shooter sir offense gym hippo plain
+charitable dope tap mile home infant investigation rider bomber junkie pope grief black trip out land speed deal team
+shit die rabbi back drifter seller clean drugstore profitable hard about group tune flip corporation latrine british
+off rush let blaze tilt golden saucer book favorite house spider dam philosopher gold barber penny exhibition party
+jaffer light stater full caller porridge groin slave sherry vamp pager mob cracker taco devon class ive brick gluer
+shilling quaker payable ruffian water cold city king queen mamma mammy daddy mister mistress darling honey love money
+night day sweet good bad big little old new yes thanks please sorry hello bye boss lover sleeping ladies mme dames
+salir saper proprio signor rai salve mas latte amante peso suave amigo duce piazza ponte para primer casa fiel carne
+sono coi sana verso loco hombre palazzo volte campo miro grossi dirlo chi dona dico huerta jerez madre padre senor
+mujer amor pater milady doña rex girls boys men women people world time life war dead death kill killer gun fire
+ice sun moon sky sea wind rain snow tree dog cat bird fish horse wolf bear lion red blue green white brown
+one two three first last next never always today tomorrow morning evening friend brother sister mother father son
+daughter wife husband child children king-size the and with for you your his her our their this that what who""".split())
+
 JUNK_TITLE = re.compile(
     r"^(liste|list|décès|deaths|naissance|births|portail|portal|wiki|main page|accueil|special|spécial|"
     r"cookie|index|search|recherche|undefined|null|404|http|www)\b|\.(com|org|net|fr|php|html)$|^\W|^\d",
@@ -114,6 +129,8 @@ def lexical_fr(n: int):
         # les sous-titres de films laissent des mots anglais dans Lexique (« water », « man »)
         if zipf_frequency(lem, "en") - zipf_frequency(lem, "fr") > 1.2 and zipf_frequency(lem, "fr") < 3.6:
             continue
+        if lem in FOREIGN_FR:
+            continue
         out.append({"w": lem, "kind": "lex", "pos": pos})
         if len(out) >= n:
             break
@@ -143,7 +160,7 @@ def lexical_en(n: int):
 
     out = []
     for w in top_n_list("en", 150000):
-        if len(w) < 3 or not re.fullmatch(r"[a-z]+(-[a-z]+)*", w) or w in STOP_EN:
+        if (len(w) < 3 and w not in ("go", "ox", "pi")) or not re.fullmatch(r"[a-z]+(-[a-z]+)*", w) or w in STOP_EN:
             continue
         pos = None
         for p, tag in (("n", "NOM"), ("a", "ADJ"), ("v", "VER")):
